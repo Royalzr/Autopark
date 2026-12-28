@@ -134,7 +134,7 @@ function render(){
   else h+=`<div class="c"><b>${staff()?'Add walk-in':'Check in'}</b>${inp('plate','Number plate')}${btn('📷 Scan plate','scan')}${staff()?inp('wname','Driver name')+inp('wphone','Phone'):''}${btn('Check in','in','','go')}</div>`;
   if(full())h+=`<div class="c"><b>Reports</b>${btn('Today’s summary','summary')}${summary?`<div>${esc(summary)}</div><a href="mailto:?subject=AutoPark%20summary&body=${encodeURIComponent(summary)}">${btn('Email summary','none')}</a>`:''}<div>From / To</div><input type="date" id="from"><input type="date" id="to">${btn('Download CSV','csv')}</div>`;
   h+=inp('q','🔍 Search number, name or phone',val('q'))+(full()?btn('🕘 Full history','history'):'')+`<div id="list">${listHtml(val('q'))}</div>`;
-  if(me.role==='admin')h+=btn('👥 Staff permissions','team')+(team?`<div class="c">${team.map(t=>btn(t.name+' history: '+(t.canHistory?'ON':'OFF'),'allow',t.id,t.canHistory?'go':'')).join('')||'No staff yet.'}</div>`:'');
+  if(me.role==='admin')h+=btn('👥 Manage staff','team')+(team?`<div class="c">${inp('sphone','Mobile number of the new staff')}${btn('Make staff','mkstaff','','go')}${team.map(t=>`<div>${esc(t.name)} · ${esc(t.phone)}</div>`+btn('History: '+(t.canHistory?'ON':'OFF'),'allow',t.id,t.canHistory?'go':'')+btn('Remove staff','unstaff',t.id)).join('')||'<div>No staff yet.</div>'}</div>`:'');
   h+=btn('⚙️ Notification settings','panel');
   if(panel)h+=`<div class="c">${Object.keys(labels).map(k=>btn(labels[k]+': '+(prefs[k]?'ON':'OFF'),'pref',k,prefs[k]?'go':'')).join('')}</div>`;
   $('view').innerHTML=h+(window.Notification?.permission==='default'?btn('🔔 Turn on alerts','alerts'):'')+btn('Sign out','signout');
@@ -223,6 +223,20 @@ async function allow(id){
   try{say('Saving…');await F.updateDoc(ref('users',id),{canHistory:!t.canHistory});await loadTeam();say('Saved.')}catch(e){say(e.message)}
 }
 
+async function makeStaff(){
+  const phone=tenDigits(val('sphone'));if(!phone)return say('Enter a 10-digit mobile number.');
+  try{
+    say('Searching…');
+    const d=(await F.getDocs(F.query(col('users'),F.where('phone','==',phone)))).docs.find(x=>x.data().role==='client');
+    if(!d)return say('No client account with this number. Ask them to register first.');
+    await F.updateDoc(ref('users',d.id),{role:'staff',canHistory:false});
+    $('sphone').value='';await loadTeam();say(d.data().name+' is now staff.');
+  }catch(e){say(e.message)}
+}
+async function removeStaff(id){
+  try{say('Saving…');await F.updateDoc(ref('users',id),{role:'client',canHistory:false});await loadTeam();say('Staff removed.')}catch(e){say(e.message)}
+}
+
 // Free on-phone OCR. It can misread, so the person always checks the result.
 const findPlate=t=>{const x=norm(t);return (x.match(/[A-Z]{2}\d{1,2}[A-Z]{0,3}\d{4}|\d{2}BH\d{4}[A-Z]{1,2}/)||[''])[0]};
 function scan(){
@@ -273,6 +287,8 @@ const actions={
   history,
   team:()=>{if(team){team=null;render()}else loadTeam()},
   allow,
+  mkstaff:makeStaff,
+  unstaff:removeStaff,
   csv,
   more:()=>{limit+=50;render()},
   panel:()=>{panel=!panel;render()},
