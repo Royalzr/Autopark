@@ -198,8 +198,8 @@ async function csv(){
   l.download=`autopark-${a}-to-${b}.csv`;l.click();say(r.size+' entries downloaded.');
 }
 
-const cutoff=()=>{const d=new Date();d.setMonth(d.getMonth()-12);return d};
-// Deletes closed records older than 1 year, once a day, when the admin opens the app.
+const cutoff=()=>{const d=new Date();d.setMonth(d.getMonth()-3);return d};
+// Deletes closed records older than 3 months, once a day, when the admin opens the app.
 async function cleanup(){
   if(me.role!=='admin')return;
   try{
