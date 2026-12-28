@@ -137,7 +137,7 @@ function render(){
   let h=`<div>${esc(me.name)} (${esc(me.role)})</div>`;
   if(!cfg)h+='<div class="c">Pehle admin More me daily fee save kare.</div>';
   if(tab==='more'&&me.role==='admin')h+=`<div class="c"><b>Settings</b>${inp('rate','Daily fee ₹',cfg?.dailyRate)}${inp('upiid','UPI ID',cfg?.upiId)}${btn('Save settings','settings')}</div>`;
-  if(tab==='add'&&cfg)h+=`<div class="c"><b>${staff()?'Add walk-in':'Check in'}</b>${inp('plate','Number plate')}${btn('📷 Scan plate','scan')}${staff()?inp('wname','Driver name')+inp('wphone','Phone'):''}${btn('Check in','in','','go')}</div>`;
+  if(tab==='add'&&cfg)h+=`<div class="c"><b>${staff()?'Add walk-in':'Check in'}</b>${inp('plate','Number plate')}${btn('🎥 Live scan','live','','go')}${btn('📷 Scan plate','scan')}${staff()?inp('wname','Driver name')+inp('wphone','Phone'):''}${btn('Check in','in','','go')}</div>`;
   if(tab==='reports')h+=`<div class="c"><b>Reports</b>${[['1','Today'],['7','Last 7 days'],['30','Last 30 days'],['month','This month'],['last','Last month']].map(([k,t])=>btn(t,'period',k)).join('')}${summary?`<div>${esc(summary)}</div><a href="mailto:?subject=AutoPark%20summary&body=${encodeURIComponent(summary)}">${btn('Email summary','none')}</a>`:''}<div>From / To</div><input type="date" id="from"><input type="date" id="to">${btn('Show selected dates','custom','','go')}${btn('Download CSV','csv')}</div>`;
   if(tab==='home')h+=inp('q','🔍 Number, naam ya phone',val('q'))+(full()?btn('🕘 Full history','history'):'')+`<div id="list">${listHtml(val('q'))}</div>`;
   if(tab==='more'&&me.role==='admin')h+=btn('👥 Manage staff','team')+(team?`<div class="c">${inp('sphone','Mobile number of the new staff')}${btn('Make staff','mkstaff','','go')}${team.map(t=>`<div>${esc(t.name)} · ${esc(t.phone)}</div>`+btn('History: '+(t.canHistory?'ON':'OFF'),'allow',t.id,t.canHistory?'go':'')+btn('Remove staff','unstaff',t.id)).join('')||'<div>No staff yet.</div>'}</div>`:'');
@@ -265,90 +265,14 @@ async function removeStaff(id){
 
 // Free on-phone OCR. It can misread, so the person always checks the result.
 const findPlate=t=>{const x=norm(t);return (x.match(/[A-Z]{2}\d{1,2}[A-Z]{0,3}\d{4}|\d{2}BH\d{4}[A-Z]{1,2}/)||[''])[0]};
-function scan(){
-  const f=document.createElement('input');f.type='file';f.accept='image/*';f.capture='environment';
-  f.onchange=async()=>{
-    if(!f.files[0])return;
-    say('Reading plate… first time needs internet and may be slow.');
-    try{
-      if(!window.Tesseract)await new Promise((ok,no)=>{const j=document.createElement('script');j.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';j.onload=ok;j.onerror=()=>{j.remove();no()};document.head.append(j)});
-      const r=await window.Tesseract.recognize(f.files[0],'eng');
-      const plate=findPlate(r.data.text);
-      if(plate&&$('plate')){$('plate').value=plate;say('Check the number, correct it if wrong, then tap Check in.');if(staff())await lookup(plate)}
-      else say('Could not read it. Take a closer, straight photo or type the number.');
-    }catch(e){say('Scan failed. Check internet or type the number.')}
-  };
-  f.click();
+// Smaller, black-and-white, higher-contrast pictures read faster and better.
+async function prepare(file,part){
+  const img=await createImageBitmap(file), w=img.width*part, h=img.height*part, k=Math.min(1,1600/w);
+  const c=document.createElement('canvas');c.width=w*k;c.height=h*k;
+  const x=c.getContext('2d');x.filter='grayscale(1) contrast(1.6)';
+  x.drawImage(img,(img.width-w)/2,(img.height-h)/2,w,h,0,0,c.width,c.height);
+  return c;
 }
-
-async function checkIn(){
-  const plate=norm(val('plate'));
-  if(!/^[A-Z0-9]{6,12}$/.test(plate))return say('Enter the full number plate.');
-  const s=F.doc(col('parkingSessions'));
-  let name=me.name, phone=me.phone||'', uid=user.uid;
-  if(staff()){
-    const v=await F.getDoc(ref('vehicles',plate)).catch(()=>null);
-    name=val('wname')||v?.data()?.driverName||'';phone=val('wphone')||v?.data()?.phone||'';uid=v?.data()?.ownerUid||null;
-    if(!name)return say('Enter the driver name.');
-    run(F.setDoc(ref('vehicles',plate),{plateNumber:plate,driverName:name,phone,isActive:true,updatedAt:F.serverTimestamp()},{merge:true}));
-  }else{
-    const mine=await F.getDocs(F.query(col('vehicles'),F.where('ownerUid','==',uid)));
-    if(!mine.docs.some(d=>d.id===plate))await F.setDoc(ref('vehicles',plate),{plateNumber:plate,ownerUid:uid,driverName:name,phone,verified:false,isActive:true,updatedAt:F.serverTimestamp()});
-  }
-  const b=F.writeBatch(db);
-  b.set(s,{plateNumber:plate,driverUid:uid,driverName:name,phone,entryStatus:staff()?'approved':'pending_approval',parkingStatus:'checked_in',amountPaid:0,checkInTime:staff()?F.Timestamp.now():F.serverTimestamp(),dailyRate:cfg.dailyRate});
-  b.set(ref('activeSessions',plate),{sessionId:s.id,driverUid:uid});
-  await run(b.commit());
-}
-
-const actions={
-  tab:t=>{tab=t;say('');render();scrollTo(0,0)},
-  signin:()=>A.signInWithEmailAndPassword(auth,val('email'),val('pass')),
-  signup:()=>A.createUserWithEmailAndPassword(auth,val('email'),val('pass')),
-  google:()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()),
-  signout:()=>A.signOut(auth),
-  in:checkIn,
-  alerts:async()=>{await Notification.requestPermission();render()},
-  scan,
-  period:k=>report(...period(k,todayIST())),
-  custom:()=>report(val('from')||todayIST(),val('to')||val('from')||todayIST()),
-  history,
-  team:()=>{if(team){team=null;render()}else loadTeam()},
-  allow,
-  mkstaff:makeStaff,
-  unstaff:async id=>{if(confirm('Remove this staff member?'))await removeStaff(id)},
-  csv,
-  more:()=>{limit+=50;render()},
-  panel:()=>{panel=!panel;render()},
-  pref:k=>{prefs[k]=prefs[k]?0:1;try{localStorage.setItem('prefs',JSON.stringify(prefs))}catch(e){}render()},
-  profile:makeProfile,
-  settings:()=>{const r=Number(val('rate'));if(!(r>0))return say('Enter a fee above 0.');run(F.setDoc(ref('settings','appConfig'),{dailyRate:r,upiId:val('upiid')}))},
-  upi:id=>{const u=val('utr'+id);if(!/^\d{12}$/.test(u))return say('The UTR must be 12 digits.');pay(id,'upi',u)},
-  cash:id=>pay(id,'cash'),
-  take:id=>{const s=find(id),amount=due(s),b=F.writeBatch(db);if(!confirm(s.plateNumber+': ₹'+amount+' cash mil gaya?'))return;
-    b.set(F.doc(col('payments')),{sessionId:id,driverUid:s.driverUid,amount,method:'cash',status:'verified',verifiedBy:user.uid,createdAt:F.serverTimestamp()});
-    b.update(ref('parkingSessions',id),{amountPaid:F.increment(amount)});run(b.commit())},
-  verify:id=>{const p=pays.find(x=>x.id===id),b=F.writeBatch(db);
-    b.update(ref('payments',id),{status:'verified',verifiedBy:user.uid,verifiedAt:F.serverTimestamp()});
-    b.update(ref('parkingSessions',p.sessionId),{amountPaid:F.increment(p.amount)});run(b.commit())},
-  decline:id=>run(F.updateDoc(ref('payments',id),{status:'rejected',verifiedBy:user.uid})),
-  approve:id=>run(F.updateDoc(ref('parkingSessions',id),{entryStatus:'approved'})),
-  reject:id=>close(id,{entryStatus:'rejected'},find(id).amountPaid>0?'Refund this driver ₹'+find(id).amountPaid:''),
-  out:id=>{const s=find(id);if(due(s)||waiting(id))return say('Collect and verify payment before check-out.');if(confirm(s.plateNumber+' ko check out karein?'))close(id,{})}
-};
-const find=id=>sessions.find(s=>s.id===id);
-function pay(id,method,utr){
-  const r=utr?ref('payments',utr):F.doc(col('payments'));
-  run(F.setDoc(r,{sessionId:id,driverUid:user.uid,amount:due(find(id)),method,status:'pending',createdAt:F.serverTimestamp()}));
-}
-function close(id,extra,note){
-  if(note&&!confirm(note+'. Continue?'))return;
-  const b=F.writeBatch(db);
-  b.update(ref('parkingSessions',id),{...extra,parkingStatus:'checked_out',checkOutTime:F.serverTimestamp()});
-  b.delete(ref('activeSessions',find(id).plateNumber));run(b.commit());
-}
-document.addEventListener('click',async e=>{
-  const b=e.target.closest('[data-a]');if(!b||!actions[b.dataset.a])return;
-  try{await actions[b.dataset.a](b.dataset.id)}catch(err){say(err.message)}
-});
-</script>
+let reader,liveStop;
+async function loadReader(){
+  if(!window.Tesseract)await new Promise((ok,no)=>{const j=document.createElement('script');j.src='https://cdn.jsdelivr.net/npm/te
