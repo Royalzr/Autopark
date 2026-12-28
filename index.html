@@ -10,6 +10,11 @@ button{font-weight:700}.go{background:#ffc400;color:#141414;border-color:#141414
 .c{background:var(--card);border-radius:10px;padding:12px;margin:10px 0}
 .plate{display:inline-block;background:#ffc400;color:#141414;border:3px solid #141414;border-radius:6px;padding:2px 10px;font-weight:800;font-size:1.3rem}
 #msg{font-weight:700;min-height:1.4em}
+input,button{min-height:54px;font-size:18px}
+body{padding-bottom:110px}
+#msg{position:sticky;top:0;z-index:2;background:var(--bg)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px;background:var(--card);max-width:30rem;margin:auto}
+nav button{margin:0;padding:4px;font-size:15px}
 </style>
 <link rel="manifest" href="manifest.json"><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
 <h1>AutoPark Pro</h1><div id="msg" role="status"></div><div id="view">Loading…</div>
@@ -37,13 +42,13 @@ const due=s=>s.entryStatus==='rejected'?0:Math.max(0,(ist(ms(s.checkOutTime))-is
 const waiting=id=>pays.find(p=>p.sessionId===id&&p.status==='pending');
 const staff=()=>me.role==='staff'||me.role==='admin';
 const full=()=>me.role==='admin'||(me.role==='staff'&&me.canHistory===true);
-let team=null;
+let team=null,tab='home';
 const btn=(t,a,id='',c='')=>`<button class="${c}" data-a="${a}" data-id="${esc(id)}">${t}</button>`;
 const inp=(id,ph,v='')=>`<input id="${id}" placeholder="${ph}" value="${esc(v)}">`;
 
 A.onAuthStateChanged(auth,async u=>{
   [...subs,...dataSubs].forEach(f=>f());subs=[];dataSubs=[];user=u;me=null;sessions=[];pays=[];say('');
-  if(!u){$('view').innerHTML=inp('name','Name (new account)')+inp('phone','Phone (new account)')+inp('email','Email')+'<input id="pass" type="password" placeholder="Password (6+ characters)">'+btn('Sign in','signin','','go')+btn('Create account','signup')+btn('Continue with Google','google');return}
+  if(!u){$('view').innerHTML='<div class="c">Pehli baar? Sab bharo aur <b>Create account</b> dabao. Account hai? Sirf email, password aur <b>Sign in</b>.</div>'+inp('name','Name (new account)')+inp('phone','Phone (new account)')+inp('email','Email')+'<input id="pass" type="password" placeholder="Password (6+ characters)">'+btn('Sign in','signin','','go')+btn('Create account','signup')+btn('Continue with Google','google');return}
   subs.push(F.onSnapshot(ref('users',u.uid),async d=>{
     if(!d.exists()){
       if(d.metadata.fromCache)return;
@@ -128,16 +133,21 @@ function render(){
   if(!me)return;
   // keep typed text when live data redraws the screen
   const typed=[...document.querySelectorAll('#view input')].map(i=>[i.id,i.value]);
+  if(tab==='reports'&&!full())tab='home';
   let h=`<div>${esc(me.name)} (${esc(me.role)})</div>`;
-  if(me.role==='admin')h+=`<div class="c"><b>Settings</b>${inp('rate','Daily fee ₹',cfg?.dailyRate)}${inp('upiid','UPI ID',cfg?.upiId)}${btn('Save settings','settings')}</div>`;
-  if(!cfg)h+='<div class="c">Admin must save the daily fee first.</div>';
-  else h+=`<div class="c"><b>${staff()?'Add walk-in':'Check in'}</b>${inp('plate','Number plate')}${btn('📷 Scan plate','scan')}${staff()?inp('wname','Driver name')+inp('wphone','Phone'):''}${btn('Check in','in','','go')}</div>`;
-  if(full())h+=`<div class="c"><b>Reports</b>${btn('Today’s summary','summary')}${summary?`<div>${esc(summary)}</div><a href="mailto:?subject=AutoPark%20summary&body=${encodeURIComponent(summary)}">${btn('Email summary','none')}</a>`:''}<div>From / To</div><input type="date" id="from"><input type="date" id="to">${btn('Download CSV','csv')}</div>`;
-  h+=inp('q','🔍 Search number, name or phone',val('q'))+(full()?btn('🕘 Full history','history'):'')+`<div id="list">${listHtml(val('q'))}</div>`;
-  if(me.role==='admin')h+=btn('👥 Manage staff','team')+(team?`<div class="c">${inp('sphone','Mobile number of the new staff')}${btn('Make staff','mkstaff','','go')}${team.map(t=>`<div>${esc(t.name)} · ${esc(t.phone)}</div>`+btn('History: '+(t.canHistory?'ON':'OFF'),'allow',t.id,t.canHistory?'go':'')+btn('Remove staff','unstaff',t.id)).join('')||'<div>No staff yet.</div>'}</div>`:'');
-  h+=btn('⚙️ Notification settings','panel');
-  if(panel)h+=`<div class="c">${Object.keys(labels).map(k=>btn(labels[k]+': '+(prefs[k]?'ON':'OFF'),'pref',k,prefs[k]?'go':'')).join('')}</div>`;
-  $('view').innerHTML=h+(window.Notification?.permission==='default'?btn('🔔 Turn on alerts','alerts'):'')+btn('Sign out','signout');
+  if(!cfg)h+='<div class="c">Pehle admin More me daily fee save kare.</div>';
+  if(tab==='more'&&me.role==='admin')h+=`<div class="c"><b>Settings</b>${inp('rate','Daily fee ₹',cfg?.dailyRate)}${inp('upiid','UPI ID',cfg?.upiId)}${btn('Save settings','settings')}</div>`;
+  if(tab==='add'&&cfg)h+=`<div class="c"><b>${staff()?'Add walk-in':'Check in'}</b>${inp('plate','Number plate')}${btn('📷 Scan plate','scan')}${staff()?inp('wname','Driver name')+inp('wphone','Phone'):''}${btn('Check in','in','','go')}</div>`;
+  if(tab==='reports')h+=`<div class="c"><b>Reports</b>${[['1','Today'],['7','Last 7 days'],['30','Last 30 days'],['month','This month'],['last','Last month'],['28','From the 28th']].map(([k,t])=>btn(t,'period',k)).join('')}${summary?`<div>${esc(summary)}</div><a href="mailto:?subject=AutoPark%20summary&body=${encodeURIComponent(summary)}">${btn('Email summary','none')}</a>`:''}<div>From / To</div><input type="date" id="from"><input type="date" id="to">${btn('Show selected dates','custom','','go')}${btn('Download CSV','csv')}</div>`;
+  if(tab==='home')h+=inp('q','🔍 Number, naam ya phone',val('q'))+(full()?btn('🕘 Full history','history'):'')+`<div id="list">${listHtml(val('q'))}</div>`;
+  if(tab==='more'&&me.role==='admin')h+=btn('👥 Manage staff','team')+(team?`<div class="c">${inp('sphone','Mobile number of the new staff')}${btn('Make staff','mkstaff','','go')}${team.map(t=>`<div>${esc(t.name)} · ${esc(t.phone)}</div>`+btn('History: '+(t.canHistory?'ON':'OFF'),'allow',t.id,t.canHistory?'go':'')+btn('Remove staff','unstaff',t.id)).join('')||'<div>No staff yet.</div>'}</div>`:'');
+  if(tab==='more'){
+    h+=btn('⚙️ Notification settings','panel');
+    if(panel)h+=`<div class="c">${Object.keys(labels).map(k=>btn(labels[k]+': '+(prefs[k]?'ON':'OFF'),'pref',k,prefs[k]?'go':'')).join('')}</div>`;
+    h+=(window.Notification?.permission==='default'?btn('🔔 Turn on alerts','alerts'):'')+btn('Sign out','signout');
+  }
+  const tabs=[['home',staff()?'🚗 Parked':'🚗 Meri gaadi'],['add','➕ Check in'],...(full()?[['reports','📊 Reports']]:[]),['more','☰ More']];
+  $('view').innerHTML=h+'<nav>'+tabs.map(([id,t])=>btn(t,'tab',id,tab===id?'go':'')).join('')+'</nav>';
   typed.forEach(([id,v])=>{if($(id)&&(v||id==='q'))$(id).value=v});
 }
 
@@ -153,17 +163,32 @@ document.addEventListener('input',e=>{if(e.target.id==='q'){limit=50;$('list').i
 
 const dayStart=d=>new Date(d+'T00:00:00+05:30');
 const todayIST=()=>new Date(Date.now()+198e5).toISOString().slice(0,10);
-async function todaySummary(){
-  say('Counting…');
-  const from=dayStart(todayIST()), count=async f=>(await F.getCountFromServer(F.query(col('parkingSessions'),F.where(f,'>=',from)))).data().count;
-  const paid=(await F.getDocs(F.query(col('payments'),F.where('createdAt','>=',from)))).docs.map(d=>d.data()).filter(p=>p.status==='verified');
-  const sum=m=>paid.filter(p=>p.method===m).reduce((n,p)=>n+p.amount,0);
-  summary=`${todayIST()}: Entries ${await count('checkInTime')}, Exits ${await count('checkOutTime')}, Cash ₹${sum('cash')}, UPI ₹${sum('upi')}`;
-  say('');render();
+const iso=d=>d.toISOString().slice(0,10);
+function period(kind,today){
+  const t=new Date(today+'T00:00:00Z'), y=t.getUTCFullYear(), m=t.getUTCMonth(), day=(yy,mm,dd)=>iso(new Date(Date.UTC(yy,mm,dd)));
+  if(kind==='7'||kind==='30')return [iso(new Date(t-(kind-1)*864e5)),today];
+  if(kind==='month')return [day(y,m,1),today];
+  if(kind==='last')return [day(y,m-1,1),day(y,m,0)];
+  if(kind==='28'){const start=t.getUTCDate()>=28?m:m-1;return [day(y,start,28),today]}
+  return [today,today];
 }
+async function report(a,b){
+  if((dayStart(b)-dayStart(a))/864e5>30)return say('Ek baar me 31 din tak ka report chuno.');
+  if(b<a)return say('The To date is before the From date.');
+  say('Counting…');
+  const from=dayStart(a), to=new Date(+dayStart(b)+864e5), within=f=>[F.where(f,'>=',from),F.where(f,'<',to)];
+  const count=async f=>(await F.getCountFromServer(F.query(col('parkingSessions'),...within(f)))).data().count;
+  const paid=(await F.getDocs(F.query(col('payments'),...within('createdAt')))).docs.map(d=>d.data()).filter(p=>p.status==='verified');
+  const sum=m=>paid.filter(p=>p.method===m).reduce((n,p)=>n+p.amount,0), cash=sum('cash'), upi=sum('upi');
+  summary=`${a} to ${b}: Entries ${await count('checkInTime')}, Exits ${await count('checkOutTime')}, Cash ₹${cash}, UPI ₹${upi}, Total ₹${cash+upi}`;
+  say('');render();
+  if($('from')){$('from').value=a;$('to').value=b}
+}
+
 async function csv(){
   const a=val('from')||todayIST(), b=val('to')||a;
   if(b<a)return say('The To date is before the From date.');
+  if((dayStart(b)-dayStart(a))/864e5>30)return say('Ek baar me 31 din tak ka report chuno.');
   say('Preparing report…');
   const r=await F.getDocs(F.query(col('parkingSessions'),F.where('checkInTime','>=',dayStart(a)),F.where('checkInTime','<',new Date(+dayStart(b)+864e5)),F.orderBy('checkInTime')));
   const cell=v=>{let x=String(v??'');if(/^[=+\-@]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"'};
@@ -174,8 +199,8 @@ async function csv(){
   l.download=`autopark-${a}-to-${b}.csv`;l.click();say(r.size+' entries downloaded.');
 }
 
-const cutoff=()=>{const d=new Date();d.setMonth(d.getMonth()-3);return d};
-// Deletes closed records older than 3 months, once a day, when the admin opens the app.
+const cutoff=()=>{const d=new Date();d.setMonth(d.getMonth()-12);return d};
+// Deletes closed records older than 1 year, once a day, when the admin opens the app.
 async function cleanup(){
   if(me.role!=='admin')return;
   try{
@@ -211,6 +236,8 @@ async function history(){
   say(past.length?'':'No history found. Check the spelling.');
 }
 async function lookup(plate){
+  if(!sessions.some(x=>x.plateNumber===plate&&x.parkingStatus==='checked_in'))return say('Not parked. Check the number, then tap Check in.');
+  tab='home';render();
   $('q').value=plate;limit=50;$('list').innerHTML=listHtml(plate);
   if(full())await history();else say('Showing parked vehicles only.');
 }
@@ -276,6 +303,7 @@ async function checkIn(){
 }
 
 const actions={
+  tab:t=>{tab=t;say('');render();scrollTo(0,0)},
   signin:()=>A.signInWithEmailAndPassword(auth,val('email'),val('pass')),
   signup:()=>A.createUserWithEmailAndPassword(auth,val('email'),val('pass')),
   google:()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()),
@@ -283,12 +311,13 @@ const actions={
   in:checkIn,
   alerts:async()=>{await Notification.requestPermission();render()},
   scan,
-  summary:todaySummary,
+  period:k=>report(...period(k,todayIST())),
+  custom:()=>report(val('from')||todayIST(),val('to')||val('from')||todayIST()),
   history,
   team:()=>{if(team){team=null;render()}else loadTeam()},
   allow,
   mkstaff:makeStaff,
-  unstaff:removeStaff,
+  unstaff:async id=>{if(confirm('Remove this staff member?'))await removeStaff(id)},
   csv,
   more:()=>{limit+=50;render()},
   panel:()=>{panel=!panel;render()},
@@ -297,7 +326,7 @@ const actions={
   settings:()=>{const r=Number(val('rate'));if(!(r>0))return say('Enter a fee above 0.');run(F.setDoc(ref('settings','appConfig'),{dailyRate:r,upiId:val('upiid')}))},
   upi:id=>{const u=val('utr'+id);if(!/^\d{12}$/.test(u))return say('The UTR must be 12 digits.');pay(id,'upi',u)},
   cash:id=>pay(id,'cash'),
-  take:id=>{const s=find(id),amount=due(s),b=F.writeBatch(db);
+  take:id=>{const s=find(id),amount=due(s),b=F.writeBatch(db);if(!confirm(s.plateNumber+': ₹'+amount+' cash mil gaya?'))return;
     b.set(F.doc(col('payments')),{sessionId:id,driverUid:s.driverUid,amount,method:'cash',status:'verified',verifiedBy:user.uid,createdAt:F.serverTimestamp()});
     b.update(ref('parkingSessions',id),{amountPaid:F.increment(amount)});run(b.commit())},
   verify:id=>{const p=pays.find(x=>x.id===id),b=F.writeBatch(db);
@@ -306,7 +335,7 @@ const actions={
   decline:id=>run(F.updateDoc(ref('payments',id),{status:'rejected',verifiedBy:user.uid})),
   approve:id=>run(F.updateDoc(ref('parkingSessions',id),{entryStatus:'approved'})),
   reject:id=>close(id,{entryStatus:'rejected'},find(id).amountPaid>0?'Refund this driver ₹'+find(id).amountPaid:''),
-  out:id=>{const s=find(id);if(due(s)||waiting(id))return say('Collect and verify payment before check-out.');close(id,{})}
+  out:id=>{const s=find(id);if(due(s)||waiting(id))return say('Collect and verify payment before check-out.');if(confirm(s.plateNumber+' ko check out karein?'))close(id,{})}
 };
 const find=id=>sessions.find(s=>s.id===id);
 function pay(id,method,utr){
