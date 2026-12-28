@@ -99,11 +99,29 @@ function render(){
   let h=`<div>${esc(me.name)} (${esc(me.role)})</div>`;
   if(me.role==='admin')h+=`<div class="c"><b>Settings</b>${inp('rate','Daily fee ₹',cfg?.dailyRate)}${inp('upiid','UPI ID',cfg?.upiId)}${btn('Save settings','settings')}</div>`;
   if(!cfg)h+='<div class="c">Admin must save the daily fee first.</div>';
-  else h+=`<div class="c"><b>${staff()?'Add walk-in':'Check in'}</b>${inp('plate','Number plate')}${staff()?inp('wname','Driver name')+inp('wphone','Phone'):''}${btn('Check in','in','','go')}</div>`;
+  else h+=`<div class="c"><b>${staff()?'Add walk-in':'Check in'}</b>${inp('plate','Number plate')}${btn('📷 Scan plate','scan')}${staff()?inp('wname','Driver name')+inp('wphone','Phone'):''}${btn('Check in','in','','go')}</div>`;
   const shown=[...sessions].sort((a,b)=>ms(b.checkInTime)-ms(a.checkInTime));
   h+=shown.map(card).join('')||'<div class="c">No parking records yet.</div>';
   $('view').innerHTML=h+btn('Sign out','signout');
   typed.forEach(([id,v])=>{if($(id))$(id).value=v});
+}
+
+// Free on-phone OCR. It can misread, so the person always checks the result.
+const findPlate=t=>{const x=norm(t);return (x.match(/[A-Z]{2}\d{1,2}[A-Z]{0,3}\d{4}|\d{2}BH\d{4}[A-Z]{1,2}/)||[''])[0]};
+function scan(){
+  const f=document.createElement('input');f.type='file';f.accept='image/*';f.capture='environment';
+  f.onchange=async()=>{
+    if(!f.files[0])return;
+    say('Reading plate… first time needs internet and may be slow.');
+    try{
+      if(!window.Tesseract)await new Promise((ok,no)=>{const j=document.createElement('script');j.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';j.onload=ok;j.onerror=()=>{j.remove();no()};document.head.append(j)});
+      const r=await window.Tesseract.recognize(f.files[0],'eng');
+      const plate=findPlate(r.data.text);
+      if(plate&&$('plate')){$('plate').value=plate;say('Check the number, correct it if wrong, then tap Check in.')}
+      else say('Could not read it. Take a closer, straight photo or type the number.');
+    }catch(e){say('Scan failed. Check internet or type the number.')}
+  };
+  f.click();
 }
 
 async function checkIn(){
@@ -132,6 +150,7 @@ const actions={
   google:()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()),
   signout:()=>A.signOut(auth),
   in:checkIn,
+  scan,
   profile:makeProfile,
   settings:()=>{const r=Number(val('rate'));if(!(r>0))return say('Enter a fee above 0.');run(F.setDoc(ref('settings','appConfig'),{dailyRate:r,upiId:val('upiid')}))},
   upi:id=>{const u=val('utr'+id);if(!/^\d{12}$/.test(u))return say('The UTR must be 12 digits.');pay(id,'upi',u)},
