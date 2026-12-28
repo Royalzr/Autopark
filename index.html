@@ -50,6 +50,7 @@ const inp=(id,ph,v='')=>`<input id="${id}" placeholder="${ph}" value="${esc(v)}"
 A.onAuthStateChanged(auth,async u=>{
   [...subs,...dataSubs].forEach(f=>f());subs=[];dataSubs=[];user=u;me=null;sessions=[];pays=[];say('');
   if(!u){say(notice);notice='';$('view').innerHTML='<div class="c">Pehli baar? Sab bharo aur <b>Create account</b> dabao. Account hai? Sirf email, password aur <b>Sign in</b>.</div>'+inp('name','Name (new account)')+inp('phone','Phone (new account)')+inp('email','Email')+'<input id="pass" type="password" placeholder="Password (6+ characters)">'+btn('Sign in','signin','','go')+btn('Create account','signup');return}
+  say('Signing in… internet slow ho toh thoda ruko.');$('view').innerHTML='<div class="c">Account khul raha hai…</div>'+btn('Sign out','signout');
   subs.push(F.onSnapshot(ref('users',u.uid),async d=>{
     if(!d.exists()){
       if(d.metadata.fromCache)return;
@@ -58,6 +59,7 @@ A.onAuthStateChanged(auth,async u=>{
       bounce('Is account ka profile nahi hai. Naam aur mobile number bhi bharo, phir Sign in dabao.');
       return;
     }
+    if(!me)say('');
     const first=!me, changed=me&&me.role!==d.data().role, perm=me&&me.canHistory!==d.data().canHistory;me=d.data();if(changed)alertMe('Your role is now '+me.role,'role');
     if(first||changed){team=null;summary='';listen();cleanup()}if(perm)summary='';render();
   },e=>say(e.message)));
