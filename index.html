@@ -11,6 +11,7 @@ button{font-weight:700}.go{background:#ffc400;color:#141414;border-color:#141414
 .plate{display:inline-block;background:#ffc400;color:#141414;border:3px solid #141414;border-radius:6px;padding:2px 10px;font-weight:800;font-size:1.3rem}
 #msg{font-weight:700;min-height:1.4em}
 </style>
+<link rel="manifest" href="manifest.json"><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
 <h1>AutoPark Pro</h1><div id="msg" role="status"></div><div id="view">Loading…</div>
 <script type="module">
 const firebaseConfig={apiKey:"AIzaSyAszH2DnTADwZ8wsxAqRoFEvBo--4flHHk",authDomain:"autopark-pro.firebaseapp.com",projectId:"autopark-pro",appId:"1:515902114321:web:83bd410ac2cfbd3431ffb0"};
@@ -45,12 +46,26 @@ A.onAuthStateChanged(auth,async u=>{
     if(!d.exists()){
       if(d.metadata.fromCache)return;
       await new Promise(r=>setTimeout(r,500));
-      return run(F.setDoc(ref('users',u.uid),{name:val('name')||u.displayName||'Driver',phone:val('phone'),email:u.email,role:'client',createdAt:F.serverTimestamp()}));
+      if(tenDigits(val('phone')))return makeProfile();
+      $('view').innerHTML=inp('name','Your name',val('name')||u.displayName||'')+inp('phone','10-digit mobile number')+btn('Save profile','profile','','go')+btn('Sign out','signout');
+      return;
     }
     const first=!me, changed=me&&me.role!==d.data().role;me=d.data();
     if(first||changed)listen();render();
   },e=>say(e.message)));
 });
+
+const tenDigits=v=>{const n=v.replace(/\D/g,'').replace(/^(91|0)(?=\d{10}$)/,'');return n.length===10?n:''};
+async function makeProfile(){
+  const phone=tenDigits(val('phone')), name=val('name')||user.displayName||'';
+  if(!phone||!name)return say('Enter your name and 10-digit mobile number.');
+  const b=F.writeBatch(db);
+  b.set(ref('phones',phone),{ownerUid:user.uid});
+  b.set(ref('users',user.uid),{name,phone,email:user.email,role:'client',createdAt:F.serverTimestamp()});
+  try{await b.commit();say('Saved.')}catch(e){
+    $('view').innerHTML=inp('name','Your name',name)+inp('phone','10-digit mobile number')+btn('Save profile','profile','','go')+btn('Sign out','signout');
+    say(e.code==='permission-denied'?'This number is already registered. Contact the admin.':e.message)}
+}
 
 function listen(){
   dataSubs.forEach(f=>f());dataSubs=[];
@@ -117,6 +132,7 @@ const actions={
   google:()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()),
   signout:()=>A.signOut(auth),
   in:checkIn,
+  profile:makeProfile,
   settings:()=>{const r=Number(val('rate'));if(!(r>0))return say('Enter a fee above 0.');run(F.setDoc(ref('settings','appConfig'),{dailyRate:r,upiId:val('upiid')}))},
   upi:id=>{const u=val('utr'+id);if(!/^\d{12}$/.test(u))return say('The UTR must be 12 digits.');pay(id,'upi',u)},
   cash:id=>pay(id,'cash'),
