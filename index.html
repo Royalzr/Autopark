@@ -103,7 +103,7 @@ function render(){
   const shown=[...sessions].sort((a,b)=>ms(b.checkInTime)-ms(a.checkInTime));
   h+=shown.map(card).join('')||'<div class="c">No parking records yet.</div>';
   $('view').innerHTML=h+btn('Sign out','signout');
-  typed.forEach(([id,v])=>{if($(id))$(id).value=v});
+  typed.forEach(([id,v])=>{if($(id)&&v)$(id).value=v});
 }
 
 // Free on-phone OCR. It can misread, so the person always checks the result.
