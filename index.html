@@ -142,6 +142,8 @@ function render(){
   if(tab==='home')h+=inp('q','🔍 Number, naam ya phone',val('q'))+(full()?btn('🕘 Full history','history'):'')+`<div id="list">${listHtml(val('q'))}</div>`;
   if(tab==='more'&&me.role==='admin')h+=btn('👥 Manage staff','team')+(team?`<div class="c">${inp('sphone','Mobile number of the new staff')}${btn('Make staff','mkstaff','','go')}${team.map(t=>`<div>${esc(t.name)} · ${esc(t.phone)}</div>`+btn('History: '+(t.canHistory?'ON':'OFF'),'allow',t.id,t.canHistory?'go':'')+btn('Remove staff','unstaff',t.id)).join('')||'<div>No staff yet.</div>'}</div>`:'');
   if(tab==='more'){
+    const has=id=>user.providerData.some(p=>p.providerId===id);
+    h+=`<div class="c"><b>Login</b><div>${esc(user.email)}</div>${has('google.com')?'<div>Google ✅</div>':btn('Link Google','linkg')}${has('password')?'<div>Email password ✅</div>':inp('newpw','New password (6+ characters)').replace('<input ','<input type="password" ')+btn('Set password','linkp')}</div>`;
     h+=btn('⚙️ Notification settings','panel');
     if(panel)h+=`<div class="c">${Object.keys(labels).map(k=>btn(labels[k]+': '+(prefs[k]?'ON':'OFF'),'pref',k,prefs[k]?'go':'')).join('')}</div>`;
     h+=(window.Notification?.permission==='default'?btn('🔔 Turn on alerts','alerts'):'')+btn('Sign out','signout');
@@ -263,7 +265,7 @@ async function removeStaff(id){
   try{say('Saving…');await F.updateDoc(ref('users',id),{role:'client',canHistory:false});await loadTeam();say('Staff removed.')}catch(e){say(e.message)}
 }
 
-// Free on-phone OCR. It can misread, so the person always checks the result.
+// Same account, two ways to sign in. It can misread, so the person always checks the result.
 const STATES='AN AP AR AS BR CG CH DD DL DN GA GJ HP HR JH JK KA KL LA LD MH ML MN MP MZ NL OD OR PB PY RJ SK TN TR TS UK UP WB';
 const toL={0:'O',1:'I',2:'Z',5:'S',6:'G',8:'B'}, toD={O:0,D:0,Q:0,I:1,L:1,Z:2,S:5,G:6,B:8};
 const findPlate=t=>{
@@ -390,7 +392,13 @@ async function checkIn(){
   await run(b.commit());
 }
 
+const linked=async p=>{
+  try{say('Linking…');await p();render();say('Done. Ab dono tarike se isi account me login hoga.')}
+  catch(e){say(e.code==='auth/requires-recent-login'?'Sign out karke dobara sign in karo, phir try karo.':e.code==='auth/credential-already-in-use'?'Yeh Google account kisi aur login se juda hai.':e.message)}
+};
 const actions={
+  linkg:()=>linked(()=>A.linkWithPopup(auth.currentUser,new A.GoogleAuthProvider())),
+  linkp:()=>{const pw=val('newpw');if(pw.length<6)return say('Password 6+ characters ka rakho.');return linked(()=>A.linkWithCredential(auth.currentUser,A.EmailAuthProvider.credential(auth.currentUser.email,pw)))},
   tab:t=>{tab=t;say('');render();scrollTo(0,0)},
   signin:()=>A.signInWithEmailAndPassword(auth,val('email'),val('pass')),
   signup:()=>A.createUserWithEmailAndPassword(auth,val('email'),val('pass')),
