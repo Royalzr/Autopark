@@ -42,19 +42,20 @@ const due=s=>s.entryStatus==='rejected'?0:Math.max(0,(ist(ms(s.checkOutTime))-is
 const waiting=id=>pays.find(p=>p.sessionId===id&&p.status==='pending');
 const staff=()=>me.role==='staff'||me.role==='admin';
 const full=()=>me.role==='admin'||(me.role==='staff'&&me.canHistory===true);
+let notice='';
 let team=null,tab='home';
 const btn=(t,a,id='',c='')=>`<button class="${c}" data-a="${a}" data-id="${esc(id)}">${t}</button>`;
 const inp=(id,ph,v='')=>`<input id="${id}" placeholder="${ph}" value="${esc(v)}">`;
 
 A.onAuthStateChanged(auth,async u=>{
   [...subs,...dataSubs].forEach(f=>f());subs=[];dataSubs=[];user=u;me=null;sessions=[];pays=[];say('');
-  if(!u){$('view').innerHTML='<div class="c">Pehli baar? Sab bharo aur <b>Create account</b> dabao. Account hai? Sirf email, password aur <b>Sign in</b>.</div>'+inp('name','Name (new account)')+inp('phone','Phone (new account)')+inp('email','Email')+'<input id="pass" type="password" placeholder="Password (6+ characters)">'+btn('Sign in','signin','','go')+btn('Create account','signup');return}
+  if(!u){say(notice);notice='';$('view').innerHTML='<div class="c">Pehli baar? Sab bharo aur <b>Create account</b> dabao. Account hai? Sirf email, password aur <b>Sign in</b>.</div>'+inp('name','Name (new account)')+inp('phone','Phone (new account)')+inp('email','Email')+'<input id="pass" type="password" placeholder="Password (6+ characters)">'+btn('Sign in','signin','','go')+btn('Create account','signup');return}
   subs.push(F.onSnapshot(ref('users',u.uid),async d=>{
     if(!d.exists()){
       if(d.metadata.fromCache)return;
       await new Promise(r=>setTimeout(r,500));
       if(tenDigits(val('phone')))return makeProfile();
-      $('view').innerHTML=inp('name','Your name',val('name')||u.displayName||'')+inp('phone','10-digit mobile number')+btn('Save profile','profile','','go')+btn('Sign out','signout');
+      bounce('Is account ka profile nahi hai. Naam aur mobile number bhi bharo, phir Sign in dabao.');
       return;
     }
     const first=!me, changed=me&&me.role!==d.data().role, perm=me&&me.canHistory!==d.data().canHistory;me=d.data();if(changed)alertMe('Your role is now '+me.role,'role');
@@ -62,6 +63,8 @@ A.onAuthStateChanged(auth,async u=>{
   },e=>say(e.message)));
 });
 
+// No separate profile page: go back to the login screen with the reason.
+const bounce=t=>{notice=t;A.signOut(auth)};
 const tenDigits=v=>{const n=v.replace(/\D/g,'').replace(/^(91|0)(?=\d{10}$)/,'');return n.length===10?n:''};
 async function makeProfile(){
   const phone=tenDigits(val('phone')), name=val('name')||user.displayName||'';
@@ -70,8 +73,7 @@ async function makeProfile(){
   b.set(ref('phones',phone),{ownerUid:user.uid});
   b.set(ref('users',user.uid),{name,phone,email:user.email,role:'client',createdAt:F.serverTimestamp()});
   try{await b.commit();say('Saved.')}catch(e){
-    $('view').innerHTML=inp('name','Your name',name)+inp('phone','10-digit mobile number')+btn('Save profile','profile','','go')+btn('Sign out','signout');
-    say(e.code==='permission-denied'?'This number is already registered. Contact the admin.':e.message)}
+    bounce(e.code==='permission-denied'?'Yeh mobile number pehle se registered hai. Apne purane email se Sign in karo ya admin se baat karo.':e.message)}
 }
 
 // Alerts work only while the app is open or recently in the background.
