@@ -275,4 +275,137 @@ async function prepare(file,part){
 }
 let reader,liveStop;
 async function loadReader(){
-  if(!window.Tesseract)await new Promise((ok,no)=>{const j=document.createElement('script');j.src='https://cdn.jsdelivr.net/npm/te
+  if(!window.Tesseract)await new Promise((ok,no)=>{const j=document.createElement('script');j.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';j.onload=ok;j.onerror=()=>{j.remove();no(new Error('internet check karo'))};document.head.append(j)});
+}
+// Live camera: fill the box only after the same plate is read twice.
+async function live(){
+  liveStop?.();
+  const box=document.createElement('div');
+  box.style.cssText='position:fixed;inset:0;z-index:9;background:#000;color:#fff;padding:12px;overflow:auto';
+  box.innerHTML='<p id="lmsg">Camera khul raha hai…</p><div style="position:relative"><video playsinline muted autoplay style="width:100%;display:block"></video><div style="position:absolute;left:10%;top:35%;width:80%;height:30%;border:4px solid #ffc400"></div></div><button class="go">Band karo</button>';
+  document.body.append(box);
+  let open=true,stream;
+  const stop=liveStop=()=>{open=false;stream?.getTracks().forEach(t=>t.stop());box.remove()};
+  box.querySelector('button').onclick=stop;
+  const note=t=>box.querySelector('#lmsg').textContent=t;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}}});
+    if(!open)return stream.getTracks().forEach(t=>t.stop());
+    const v=box.querySelector('video');v.srcObject=stream;await v.play();
+    note('Reader load ho raha hai…');
+    await loadReader();
+    if(!reader){const r=await window.Tesseract.createWorker('eng');await r.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 '});reader=r}
+    const c=document.createElement('canvas'),x=c.getContext('2d');
+    let last='';
+    while(open){
+      const w=v.videoWidth*.8,h=v.videoHeight*.3;c.width=w;c.height=h;
+      x.filter='grayscale(1) contrast(1.6)';x.drawImage(v,v.videoWidth*.1,v.videoHeight*.35,w,h,0,0,w,h);
+      const plate=findPlate((await reader.recognize(c)).data.text);
+      if(!open)return;
+      if(plate&&plate===last){
+        stop();navigator.vibrate?.(200);
+        if($('plate'))$('plate').value=plate;
+        say(plate+' — gaadi se milao, phir Check in dabao.');
+        if(staff())await lookup(plate);
+        return;
+      }
+      if(plate)last=plate;
+      note(plate?'Padha: '+plate+' — phone seedha rakho':'Plate ko peele box me rakho');
+      await new Promise(r=>setTimeout(r,700));
+    }
+  }catch(e){if(open)note('Live scan nahi chala: '+(e?.message||e)+'. Band karke photo wala Scan use karo.')}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)liveStop?.()});
+function scan(){
+  const f=document.createElement('input');f.type='file';f.accept='image/*';f.capture='environment';
+  f.onchange=async()=>{
+    if(!f.files[0])return;
+    say('Reading plate… first time needs internet and may be slow.');
+    try{
+      if(!window.Tesseract)await new Promise((ok,no)=>{const j=document.createElement('script');j.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';j.onload=ok;j.onerror=()=>{j.remove();no()};document.head.append(j)});
+      let plate='';
+      // Try the middle of the photo first, then the whole photo.
+      for(const part of [.6,1]){
+        const r=await window.Tesseract.recognize(await prepare(f.files[0],part),'eng');
+        plate=findPlate(r.data.text);if(plate)break;
+      }
+      if(plate&&$('plate')){$('plate').value=plate;say('Check the number, correct it if wrong, then tap Check in.');if(staff())await lookup(plate)}
+      else say('Could not read it. Take a closer, straight photo or type the number.');
+    }catch(e){say('Scan failed: '+(e?.message||'internet check karo')+'. Number type kar do.')}
+  };
+  f.hidden=true;document.querySelectorAll('input.scanfile').forEach(x=>x.remove());f.className='scanfile';document.body.append(f);
+  f.click();
+}
+
+async function checkIn(){
+  const plate=norm(val('plate'));
+  if(!/^[A-Z0-9]{6,12}$/.test(plate))return say('Enter the full number plate.');
+  const s=F.doc(col('parkingSessions'));
+  let name=me.name, phone=me.phone||'', uid=user.uid;
+  if(staff()){
+    const v=await F.getDoc(ref('vehicles',plate)).catch(()=>null);
+    name=val('wname')||v?.data()?.driverName||'';phone=val('wphone')||v?.data()?.phone||'';uid=v?.data()?.ownerUid||null;
+    if(!name)return say('Enter the driver name.');
+    run(F.setDoc(ref('vehicles',plate),{plateNumber:plate,driverName:name,phone,isActive:true,updatedAt:F.serverTimestamp()},{merge:true}));
+  }else{
+    const mine=await F.getDocs(F.query(col('vehicles'),F.where('ownerUid','==',uid)));
+    if(!mine.docs.some(d=>d.id===plate))await F.setDoc(ref('vehicles',plate),{plateNumber:plate,ownerUid:uid,driverName:name,phone,verified:false,isActive:true,updatedAt:F.serverTimestamp()});
+  }
+  const b=F.writeBatch(db);
+  b.set(s,{plateNumber:plate,driverUid:uid,driverName:name,phone,entryStatus:staff()?'approved':'pending_approval',parkingStatus:'checked_in',amountPaid:0,checkInTime:staff()?F.Timestamp.now():F.serverTimestamp(),dailyRate:cfg.dailyRate});
+  b.set(ref('activeSessions',plate),{sessionId:s.id,driverUid:uid});
+  await run(b.commit());
+}
+
+const actions={
+  tab:t=>{tab=t;say('');render();scrollTo(0,0)},
+  signin:()=>A.signInWithEmailAndPassword(auth,val('email'),val('pass')),
+  signup:()=>A.createUserWithEmailAndPassword(auth,val('email'),val('pass')),
+  google:()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()),
+  signout:()=>A.signOut(auth),
+  in:checkIn,
+  alerts:async()=>{await Notification.requestPermission();render()},
+  scan,
+  live,
+  period:k=>report(...period(k,todayIST())),
+  custom:()=>report(val('from')||todayIST(),val('to')||val('from')||todayIST()),
+  history,
+  team:()=>{if(team){team=null;render()}else loadTeam()},
+  allow,
+  mkstaff:makeStaff,
+  unstaff:async id=>{if(confirm('Remove this staff member?'))await removeStaff(id)},
+  csv,
+  more:()=>{limit+=50;render()},
+  panel:()=>{panel=!panel;render()},
+  pref:k=>{prefs[k]=prefs[k]?0:1;try{localStorage.setItem('prefs',JSON.stringify(prefs))}catch(e){}render()},
+  profile:makeProfile,
+  settings:()=>{const r=Number(val('rate'));if(!(r>0))return say('Enter a fee above 0.');run(F.setDoc(ref('settings','appConfig'),{dailyRate:r,upiId:val('upiid')}))},
+  upi:id=>{const u=val('utr'+id);if(!/^\d{12}$/.test(u))return say('The UTR must be 12 digits.');pay(id,'upi',u)},
+  cash:id=>pay(id,'cash'),
+  take:id=>{const s=find(id),amount=due(s),b=F.writeBatch(db);if(!confirm(s.plateNumber+': ₹'+amount+' cash mil gaya?'))return;
+    b.set(F.doc(col('payments')),{sessionId:id,driverUid:s.driverUid,amount,method:'cash',status:'verified',verifiedBy:user.uid,createdAt:F.serverTimestamp()});
+    b.update(ref('parkingSessions',id),{amountPaid:F.increment(amount)});run(b.commit())},
+  verify:id=>{const p=pays.find(x=>x.id===id),b=F.writeBatch(db);
+    b.update(ref('payments',id),{status:'verified',verifiedBy:user.uid,verifiedAt:F.serverTimestamp()});
+    b.update(ref('parkingSessions',p.sessionId),{amountPaid:F.increment(p.amount)});run(b.commit())},
+  decline:id=>run(F.updateDoc(ref('payments',id),{status:'rejected',verifiedBy:user.uid})),
+  approve:id=>run(F.updateDoc(ref('parkingSessions',id),{entryStatus:'approved'})),
+  reject:id=>close(id,{entryStatus:'rejected'},find(id).amountPaid>0?'Refund this driver ₹'+find(id).amountPaid:''),
+  out:id=>{const s=find(id);if(due(s)||waiting(id))return say('Collect and verify payment before check-out.');if(confirm(s.plateNumber+' ko check out karein?'))close(id,{})}
+};
+const find=id=>sessions.find(s=>s.id===id);
+function pay(id,method,utr){
+  const r=utr?ref('payments',utr):F.doc(col('payments'));
+  run(F.setDoc(r,{sessionId:id,driverUid:user.uid,amount:due(find(id)),method,status:'pending',createdAt:F.serverTimestamp()}));
+}
+function close(id,extra,note){
+  if(note&&!confirm(note+'. Continue?'))return;
+  const b=F.writeBatch(db);
+  b.update(ref('parkingSessions',id),{...extra,parkingStatus:'checked_out',checkOutTime:F.serverTimestamp()});
+  b.delete(ref('activeSessions',find(id).plateNumber));run(b.commit());
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-a]');if(!b||!actions[b.dataset.a])return;
+  try{await actions[b.dataset.a](b.dataset.id)}catch(err){say(err.message)}
+});
+</script>
