@@ -67,13 +67,30 @@ async function makeProfile(){
     say(e.code==='permission-denied'?'This number is already registered. Contact the admin.':e.message)}
 }
 
+// Alerts work only while the app is open or recently in the background.
+async function alertMe(text){
+  say('🔔 '+text);navigator.vibrate?.(200);
+  if(window.Notification?.permission!=='granted')return;
+  try{(await navigator.serviceWorker.ready).showNotification('AutoPark Pro',{body:text,icon:'icon-192.png'})}catch(e){}
+}
+function watcher(message){
+  let old;
+  return s=>{
+    const now=new Map(s.docs.map(d=>[d.id,d.data()]));
+    if(old)for(const d of s.docs){if(d.metadata.hasPendingWrites)continue;const m=message(d.data(),old.get(d.id));if(m)alertMe(m)}
+    old=now;
+  };
+}
+
 function listen(){
   dataSubs.forEach(f=>f());dataSubs=[];
   const watch=(q,fn)=>dataSubs.push(F.onSnapshot(q,s=>{fn(s);render()},e=>say(e.message)));
   const list=s=>s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}));
   watch(ref('settings','appConfig'),d=>cfg=d.data());
-  watch(F.query(col('parkingSessions'),staff()?F.where('parkingStatus','==','checked_in'):F.where('driverUid','==',user.uid)),s=>sessions=list(s));
-  watch(F.query(col('payments'),staff()?F.where('status','==','pending'):F.where('driverUid','==',user.uid)),s=>pays=list(s));
+  const onSession=watcher((n,o)=>staff()?(!o&&n.entryStatus==='pending_approval'?'New check-in: '+n.plateNumber:''):(o&&o.entryStatus!==n.entryStatus?n.plateNumber+' entry '+n.entryStatus:''));
+  const onPay=watcher((n,o)=>staff()?(!o&&n.status==='pending'?'Payment to verify: ₹'+n.amount:''):(o&&o.status!==n.status?'Payment ₹'+n.amount+' '+n.status:''));
+  watch(F.query(col('parkingSessions'),staff()?F.where('parkingStatus','==','checked_in'):F.where('driverUid','==',user.uid)),s=>{sessions=list(s);onSession(s)});
+  watch(F.query(col('payments'),staff()?F.where('status','==','pending'):F.where('driverUid','==',user.uid)),s=>{pays=list(s);onPay(s)});
 }
 
 function card(s){
@@ -84,6 +101,11 @@ function card(s){
     if(s.entryStatus==='pending_approval')h+=btn('Approve entry','approve',s.id,'go')+btn('Reject, not present','reject',s.id);
     if(p)h+=btn('Verify payment','verify',p.id,'go')+btn('Decline payment','decline',p.id);
     else if(d)h+=btn('Take cash ₹'+d,'take',s.id);
+    const num=tenDigits(s.phone||'');
+    if(num){
+      if(d)h+=`<a target="_blank" rel="noopener" href="https://wa.me/91${num}?text=${encodeURIComponent(`Namaste ${s.driverName}, AutoPark parking due for ${s.plateNumber} is ₹${d}. Please pay. Thank you.`)}">${btn('WhatsApp reminder','none')}</a>`;
+      h+=`<a href="tel:${num}">${btn('Call driver','none')}</a>`;
+    }
     h+=btn('Check out','out',s.id);
   }else if(!staff()&&d&&!p){
     if(cfg?.upiId)h+=`<a href="upi://pay?pa=${encodeURIComponent(cfg.upiId)}&pn=AutoPark&am=${d}&cu=INR">${btn('Pay ₹'+d+' in UPI app','none','','go')}</a>`;
@@ -102,7 +124,7 @@ function render(){
   else h+=`<div class="c"><b>${staff()?'Add walk-in':'Check in'}</b>${inp('plate','Number plate')}${btn('📷 Scan plate','scan')}${staff()?inp('wname','Driver name')+inp('wphone','Phone'):''}${btn('Check in','in','','go')}</div>`;
   const shown=[...sessions].sort((a,b)=>ms(b.checkInTime)-ms(a.checkInTime));
   h+=shown.map(card).join('')||'<div class="c">No parking records yet.</div>';
-  $('view').innerHTML=h+btn('Sign out','signout');
+  $('view').innerHTML=h+(window.Notification?.permission==='default'?btn('🔔 Turn on alerts','alerts'):'')+btn('Sign out','signout');
   typed.forEach(([id,v])=>{if($(id)&&v)$(id).value=v});
 }
 
@@ -150,6 +172,7 @@ const actions={
   google:()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()),
   signout:()=>A.signOut(auth),
   in:checkIn,
+  alerts:async()=>{await Notification.requestPermission();render()},
   scan,
   profile:makeProfile,
   settings:()=>{const r=Number(val('rate'));if(!(r>0))return say('Enter a fee above 0.');run(F.setDoc(ref('settings','appConfig'),{dailyRate:r,upiId:val('upiid')}))},
