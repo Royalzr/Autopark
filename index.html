@@ -50,7 +50,7 @@ A.onAuthStateChanged(auth,async u=>{
       $('view').innerHTML=inp('name','Your name',val('name')||u.displayName||'')+inp('phone','10-digit mobile number')+btn('Save profile','profile','','go')+btn('Sign out','signout');
       return;
     }
-    const first=!me, changed=me&&me.role!==d.data().role;me=d.data();
+    const first=!me, changed=me&&me.role!==d.data().role;me=d.data();if(changed)alertMe('Your role is now '+me.role,'role');
     if(first||changed)listen();render();
   },e=>say(e.message)));
 });
@@ -68,16 +68,23 @@ async function makeProfile(){
 }
 
 // Alerts work only while the app is open or recently in the background.
-async function alertMe(text){
-  say('🔔 '+text);navigator.vibrate?.(200);
+const prefs={entry:1,exit:1,payment:1,role:1,sound:1,vibrate:1};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem('prefs')))}catch(e){}
+const labels={entry:'Vehicle entry',exit:'Vehicle exit',payment:'Payment',role:'Role change',sound:'Sound',vibrate:'Vibrate'};
+let panel=0,limit=50,summary='',audio;
+function beep(){try{audio=audio||new AudioContext();const o=audio.createOscillator();o.connect(audio.destination);o.start();o.stop(audio.currentTime+.2)}catch(e){}}
+async function alertMe(text,type){
+  if(!prefs[type])return;
+  say('🔔 '+text);if(prefs.vibrate)navigator.vibrate?.(200);if(prefs.sound)beep();
   if(window.Notification?.permission!=='granted')return;
-  try{(await navigator.serviceWorker.ready).showNotification('AutoPark Pro',{body:text,icon:'icon-192.png'})}catch(e){}
+  try{(await navigator.serviceWorker.ready).showNotification('AutoPark Pro',{body:text,icon:'icon-192.png',silent:!prefs.sound})}catch(e){}
 }
-function watcher(message){
+function watcher(type,message,gone){
   let old;
   return s=>{
     const now=new Map(s.docs.map(d=>[d.id,d.data()]));
-    if(old)for(const d of s.docs){if(d.metadata.hasPendingWrites)continue;const m=message(d.data(),old.get(d.id));if(m)alertMe(m)}
+    if(old)for(const d of s.docs){if(d.metadata.hasPendingWrites)continue;const m=message(d.data(),old.get(d.id));if(m)alertMe(m,type)}
+    if(old&&gone&&!s.metadata.fromCache)for(const [id,v] of old)if(!now.has(id))alertMe(gone(v),'exit');
     old=now;
   };
 }
@@ -87,8 +94,8 @@ function listen(){
   const watch=(q,fn)=>dataSubs.push(F.onSnapshot(q,s=>{fn(s);render()},e=>say(e.message)));
   const list=s=>s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}));
   watch(ref('settings','appConfig'),d=>cfg=d.data());
-  const onSession=watcher((n,o)=>staff()?(!o&&n.entryStatus==='pending_approval'?'New check-in: '+n.plateNumber:''):(o&&o.entryStatus!==n.entryStatus?n.plateNumber+' entry '+n.entryStatus:''));
-  const onPay=watcher((n,o)=>staff()?(!o&&n.status==='pending'?'Payment to verify: ₹'+n.amount:''):(o&&o.status!==n.status?'Payment ₹'+n.amount+' '+n.status:''));
+  const onSession=watcher('entry',(n,o)=>staff()?(!o?'Vehicle entry: '+n.plateNumber:''):(o&&o.entryStatus!==n.entryStatus?n.plateNumber+' entry '+n.entryStatus:o&&o.parkingStatus!==n.parkingStatus?n.plateNumber+' checked out':''),staff()&&(v=>'Vehicle exit: '+v.plateNumber));
+  const onPay=watcher('payment',(n,o)=>staff()?(!o&&n.status==='pending'?'Payment to verify: ₹'+n.amount:''):(o&&o.status!==n.status?'Payment ₹'+n.amount+' '+n.status:''));
   watch(F.query(col('parkingSessions'),staff()?F.where('parkingStatus','==','checked_in'):F.where('driverUid','==',user.uid)),s=>{sessions=list(s);onSession(s)});
   watch(F.query(col('payments'),staff()?F.where('status','==','pending'):F.where('driverUid','==',user.uid)),s=>{pays=list(s);onPay(s)});
 }
@@ -104,6 +111,7 @@ function card(s){
     const num=tenDigits(s.phone||'');
     if(num){
       if(d)h+=`<a target="_blank" rel="noopener" href="https://wa.me/91${num}?text=${encodeURIComponent(`Namaste ${s.driverName}, AutoPark parking due for ${s.plateNumber} is ₹${d}. Please pay. Thank you.`)}">${btn('WhatsApp reminder','none')}</a>`;
+      if(d)h+=`<a href="sms:+91${num}?body=${encodeURIComponent(`AutoPark due for ${s.plateNumber}: ₹${d}`)}">${btn('SMS reminder','none')}</a>`;
       h+=`<a href="tel:${num}">${btn('Call driver','none')}</a>`;
     }
     h+=btn('Check out','out',s.id);
@@ -122,10 +130,45 @@ function render(){
   if(me.role==='admin')h+=`<div class="c"><b>Settings</b>${inp('rate','Daily fee ₹',cfg?.dailyRate)}${inp('upiid','UPI ID',cfg?.upiId)}${btn('Save settings','settings')}</div>`;
   if(!cfg)h+='<div class="c">Admin must save the daily fee first.</div>';
   else h+=`<div class="c"><b>${staff()?'Add walk-in':'Check in'}</b>${inp('plate','Number plate')}${btn('📷 Scan plate','scan')}${staff()?inp('wname','Driver name')+inp('wphone','Phone'):''}${btn('Check in','in','','go')}</div>`;
-  const shown=[...sessions].sort((a,b)=>ms(b.checkInTime)-ms(a.checkInTime));
-  h+=shown.map(card).join('')||'<div class="c">No parking records yet.</div>';
+  if(staff())h+=`<div class="c"><b>Reports</b>${btn('Today’s summary','summary')}${summary?`<div>${esc(summary)}</div><a href="mailto:?subject=AutoPark%20summary&body=${encodeURIComponent(summary)}">${btn('Email summary','none')}</a>`:''}<div>From / To</div><input type="date" id="from"><input type="date" id="to">${btn('Download CSV','csv')}</div>`;
+  h+=inp('q','🔍 Search number, name or phone',val('q'))+`<div id="list">${listHtml(val('q'))}</div>`;
+  h+=btn('⚙️ Notification settings','panel');
+  if(panel)h+=`<div class="c">${Object.keys(labels).map(k=>btn(labels[k]+': '+(prefs[k]?'ON':'OFF'),'pref',k,prefs[k]?'go':'')).join('')}</div>`;
   $('view').innerHTML=h+(window.Notification?.permission==='default'?btn('🔔 Turn on alerts','alerts'):'')+btn('Sign out','signout');
-  typed.forEach(([id,v])=>{if($(id)&&v)$(id).value=v});
+  typed.forEach(([id,v])=>{if($(id)&&(v||id==='q'))$(id).value=v});
+}
+
+// Drivers see 7 days of history, plus anything still parked or unpaid.
+function listHtml(q){
+  const t=q.toLowerCase().replace(/\s/g,'');
+  const all=sessions.filter(s=>staff()||s.parkingStatus==='checked_in'||due(s)||waiting(s.id)||ms(s.checkInTime)>Date.now()-7*864e5)
+    .filter(s=>!t||[s.plateNumber,s.driverName,s.phone].join(' ').toLowerCase().replace(/\s/g,'').includes(t))
+    .sort((a,b)=>ms(b.checkInTime)-ms(a.checkInTime));
+  return (all.slice(0,limit).map(card).join('')||'<div class="c">No parking records.</div>')+(all.length>limit?btn('Show more ('+(all.length-limit)+')','more'):'');
+}
+document.addEventListener('input',e=>{if(e.target.id==='q'){limit=50;$('list').innerHTML=listHtml(e.target.value)}});
+
+const dayStart=d=>new Date(d+'T00:00:00+05:30');
+const todayIST=()=>new Date(Date.now()+198e5).toISOString().slice(0,10);
+async function todaySummary(){
+  say('Counting…');
+  const from=dayStart(todayIST()), count=async f=>(await F.getCountFromServer(F.query(col('parkingSessions'),F.where(f,'>=',from)))).data().count;
+  const paid=(await F.getDocs(F.query(col('payments'),F.where('createdAt','>=',from)))).docs.map(d=>d.data()).filter(p=>p.status==='verified');
+  const sum=m=>paid.filter(p=>p.method===m).reduce((n,p)=>n+p.amount,0);
+  summary=`${todayIST()}: Entries ${await count('checkInTime')}, Exits ${await count('checkOutTime')}, Cash ₹${sum('cash')}, UPI ₹${sum('upi')}`;
+  say('');render();
+}
+async function csv(){
+  const a=val('from')||todayIST(), b=val('to')||a;
+  if(b<a)return say('The To date is before the From date.');
+  say('Preparing report…');
+  const r=await F.getDocs(F.query(col('parkingSessions'),F.where('checkInTime','>=',dayStart(a)),F.where('checkInTime','<',new Date(+dayStart(b)+864e5)),F.orderBy('checkInTime')));
+  const cell=v=>{let x=String(v??'');if(/^[=+\-@]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"'};
+  const time=t=>t?t.toDate().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}):'';
+  const rows=[['Plate','Driver','Phone','Check in','Check out','Entry','Daily rate','Paid']].concat(r.docs.map(d=>d.data()).map(x=>[x.plateNumber,x.driverName,x.phone,time(x.checkInTime),time(x.checkOutTime),x.entryStatus,x.dailyRate,x.amountPaid]));
+  const l=document.createElement('a');
+  l.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(x=>x.map(cell).join(',')).join('\r\n')],{type:'text/csv'}));
+  l.download=`autopark-${a}-to-${b}.csv`;l.click();say(r.size+' entries downloaded.');
 }
 
 // Free on-phone OCR. It can misread, so the person always checks the result.
@@ -174,6 +217,11 @@ const actions={
   in:checkIn,
   alerts:async()=>{await Notification.requestPermission();render()},
   scan,
+  summary:todaySummary,
+  csv,
+  more:()=>{limit+=50;render()},
+  panel:()=>{panel=!panel;render()},
+  pref:k=>{prefs[k]=prefs[k]?0:1;try{localStorage.setItem('prefs',JSON.stringify(prefs))}catch(e){}render()},
   profile:makeProfile,
   settings:()=>{const r=Number(val('rate'));if(!(r>0))return say('Enter a fee above 0.');run(F.setDoc(ref('settings','appConfig'),{dailyRate:r,upiId:val('upiid')}))},
   upi:id=>{const u=val('utr'+id);if(!/^\d{12}$/.test(u))return say('The UTR must be 12 digits.');pay(id,'upi',u)},
