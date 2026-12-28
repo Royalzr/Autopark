@@ -48,7 +48,7 @@ const inp=(id,ph,v='')=>`<input id="${id}" placeholder="${ph}" value="${esc(v)}"
 
 A.onAuthStateChanged(auth,async u=>{
   [...subs,...dataSubs].forEach(f=>f());subs=[];dataSubs=[];user=u;me=null;sessions=[];pays=[];say('');
-  if(!u){$('view').innerHTML='<div class="c">Pehli baar? Sab bharo aur <b>Create account</b> dabao. Account hai? Sirf email, password aur <b>Sign in</b>.</div>'+inp('name','Name (new account)')+inp('phone','Phone (new account)')+inp('email','Email')+'<input id="pass" type="password" placeholder="Password (6+ characters)">'+btn('Sign in','signin','','go')+btn('Create account','signup')+btn('Continue with Google','google');return}
+  if(!u){$('view').innerHTML='<div class="c">Pehli baar? Sab bharo aur <b>Create account</b> dabao. Account hai? Sirf email, password aur <b>Sign in</b>.</div>'+inp('name','Name (new account)')+inp('phone','Phone (new account)')+inp('email','Email')+'<input id="pass" type="password" placeholder="Password (6+ characters)">'+btn('Sign in','signin','','go')+btn('Create account','signup');return}
   subs.push(F.onSnapshot(ref('users',u.uid),async d=>{
     if(!d.exists()){
       if(d.metadata.fromCache)return;
@@ -143,7 +143,7 @@ function render(){
   if(tab==='more'&&me.role==='admin')h+=btn('👥 Manage staff','team')+(team?`<div class="c">${inp('sphone','Mobile number of the new staff')}${btn('Make staff','mkstaff','','go')}${team.map(t=>`<div>${esc(t.name)} · ${esc(t.phone)}</div>`+btn('History: '+(t.canHistory?'ON':'OFF'),'allow',t.id,t.canHistory?'go':'')+btn('Remove staff','unstaff',t.id)).join('')||'<div>No staff yet.</div>'}</div>`:'');
   if(tab==='more'){
     const has=id=>user.providerData.some(p=>p.providerId===id);
-    h+=`<div class="c"><b>Login</b><div>${esc(user.email)}</div>${has('google.com')?'<div>Google ✅</div>':btn('Link Google','linkg')}${has('password')?'<div>Email password ✅</div>':inp('newpw','New password (6+ characters)').replace('<input ','<input type="password" ')+btn('Set password','linkp')}</div>`;
+    h+=`<div class="c"><b>Login</b><div>${esc(user.email)}</div>${has('password')?'<div>Email password ✅</div>':inp('newpw','New password (6+ characters)').replace('<input ','<input type="password" ')+btn('Set password','linkp')}</div>`;
     h+=btn('⚙️ Notification settings','panel');
     if(panel)h+=`<div class="c">${Object.keys(labels).map(k=>btn(labels[k]+': '+(prefs[k]?'ON':'OFF'),'pref',k,prefs[k]?'go':'')).join('')}</div>`;
     h+=(window.Notification?.permission==='default'?btn('🔔 Turn on alerts','alerts'):'')+btn('Sign out','signout');
@@ -397,7 +397,6 @@ const linked=async p=>{
   catch(e){say(e.code==='auth/requires-recent-login'?'Sign out karke dobara sign in karo, phir try karo.':e.code==='auth/credential-already-in-use'?'Yeh Google account kisi aur login se juda hai.':e.message)}
 };
 const actions={
-  linkg:()=>linked(()=>A.linkWithPopup(auth.currentUser,new A.GoogleAuthProvider())),
   linkp:()=>{const pw=val('newpw');if(pw.length<6)return say('Password 6+ characters ka rakho.');return linked(()=>A.linkWithCredential(auth.currentUser,A.EmailAuthProvider.credential(auth.currentUser.email,pw)))},
   tab:t=>{tab=t;say('');render();scrollTo(0,0)},
   signin:()=>A.signInWithEmailAndPassword(auth,val('email'),val('pass')),
