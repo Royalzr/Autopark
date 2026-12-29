@@ -154,7 +154,7 @@ function render(){
     if(panel)h+=`<div class="c">${Object.keys(labels).map(k=>btn(labels[k]+': '+(prefs[k]?'ON':'OFF'),'pref',k,prefs[k]?'go':'')).join('')}</div>`;
     h+=(window.Notification?.permission==='default'?btn('🔔 Turn on alerts','alerts'):'')+btn('Sign out','signout');
   }
-  const tabs=[['home',staff()?'🚗 Parked':'🚗 Meri gaadi'],['add','➕ Check in'],...(full()?[['reports','📊 Reports']]:[]),['more','☰ More']];
+  const tabs=[['home',staff()?'🚗 Parked':'🛺 Meri rickshaw'],['add','➕ Check in'],...(full()?[['reports','📊 Reports']]:[]),['more','☰ More']];
   $('view').innerHTML=h+'<nav>'+tabs.map(([id,t])=>btn(t,'tab',id,tab===id?'go':'')).join('')+'</nav>';
   typed.forEach(([id,v])=>{if($(id)&&(v||id==='q'))$(id).value=v});
 }
@@ -390,7 +390,14 @@ async function checkIn(){
     run(F.setDoc(ref('vehicles',plate),{plateNumber:plate,driverName:name,phone,isActive:true,updatedAt:F.serverTimestamp()},{merge:true}));
   }else{
     const mine=await F.getDocs(F.query(col('vehicles'),F.where('ownerUid','==',uid)));
-    if(!mine.docs.some(d=>d.id===plate))await F.setDoc(ref('vehicles',plate),{plateNumber:plate,ownerUid:uid,driverName:name,phone,verified:false,isActive:true,updatedAt:F.serverTimestamp()});
+    // Client sirf apni ek rickshaw ki entry kar sakta hai.
+    if(mine.docs.length&&!mine.docs.some(d=>d.id===plate))return say('Aap sirf apni rickshaw '+mine.docs[0].id+' ki entry kar sakte ho.');
+    if(!mine.docs.length){
+      const v=F.writeBatch(db);
+      v.set(ref('vehicles',plate),{plateNumber:plate,ownerUid:uid,driverName:name,phone,verified:false,isActive:true,updatedAt:F.serverTimestamp()});
+      v.set(ref('myCar',uid),{plateNumber:plate});
+      try{await v.commit()}catch(e){return say('Ye number register nahi hua. Staff se baat karo.')}
+    }
   }
   const b=F.writeBatch(db);
   b.set(s,{plateNumber:plate,driverUid:uid,driverName:name,phone,entryStatus:staff()?'approved':'pending_approval',parkingStatus:'checked_in',amountPaid:0,checkInTime:staff()?F.Timestamp.now():F.serverTimestamp(),dailyRate:cfg.dailyRate});
