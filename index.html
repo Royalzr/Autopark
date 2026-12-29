@@ -38,7 +38,7 @@ async function run(p){say('Saving… waiting to sync');try{await p;say('Saved.')
 
 const ist=ms=>Math.floor((ms+19800000)/864e5);
 const ms=t=>t?t.toMillis():Date.now();
-const due=s=>s.entryStatus==='rejected'?0:Math.max(0,(ist(ms(s.checkOutTime))-ist(ms(s.checkInTime))+1)*s.dailyRate-s.amountPaid);
+const due=s=>s.entryStatus==='rejected'?0:Math.max(0,Math.max(1,ist(ms(s.checkOutTime||s.checkoutRequestedAt))-ist(ms(s.checkInTime)))*s.dailyRate-s.amountPaid);
 const waiting=id=>pays.find(p=>p.sessionId===id&&p.status==='pending');
 const staff=()=>me.role==='staff'||me.role==='admin';
 const full=()=>me.role==='admin'||(me.role==='staff'&&me.canHistory===true);
@@ -107,9 +107,9 @@ function listen(){
   const watch=(q,fn)=>dataSubs.push(F.onSnapshot(q,s=>{fn(s);render()},e=>say(e.message)));
   const list=s=>s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}));
   watch(ref('settings','appConfig'),d=>cfg=d.data());
-  const onSession=watcher('entry',(n,o)=>staff()?(!o?'Vehicle entry: '+n.plateNumber:''):(o&&o.entryStatus!==n.entryStatus?n.plateNumber+' entry '+n.entryStatus:o&&o.parkingStatus!==n.parkingStatus?n.plateNumber+' checked out':''),staff()&&(v=>'Vehicle exit: '+v.plateNumber));
+  const onSession=watcher('entry',(n,o)=>staff()?(!o?'Vehicle entry: '+n.plateNumber:n.checkoutRequestedAt&&!o.checkoutRequestedAt?'Check-out request: '+n.plateNumber:''):(o&&o.entryStatus!==n.entryStatus?n.plateNumber+' entry '+n.entryStatus:o&&o.parkingStatus!==n.parkingStatus?n.plateNumber+' checked out':''),staff()&&(v=>'Vehicle exit: '+v.plateNumber));
   const onPay=watcher('payment',(n,o)=>staff()?(!o&&n.status==='pending'?'Payment to verify: ₹'+n.amount:''):(o&&o.status!==n.status?'Payment ₹'+n.amount+' '+n.status:''));
-  watch(F.query(col('parkingSessions'),staff()?F.where('parkingStatus','==','checked_in'):F.where('driverUid','==',user.uid)),s=>{sessions=list(s);onSession(s)});
+  watch(F.query(col('parkingSessions'),staff()?F.or(F.where('parkingStatus','==','checked_in'),F.where('hasDue','==',true)):F.where('driverUid','==',user.uid)),s=>{sessions=list(s);onSession(s)});
   watch(F.query(col('payments'),staff()?F.where('status','==','pending'):F.where('driverUid','==',user.uid)),s=>{pays=list(s);onPay(s)});
 }
 
@@ -117,8 +117,9 @@ function card(s){
   const d=due(s), p=waiting(s.id), open=s.parkingStatus==='checked_in';
   let h=`<div class="c"><span class="plate">${esc(s.plateNumber)}</span><div>${esc(s.driverName)} ${esc(s.phone)}</div><div>${new Date(ms(s.checkInTime)).toLocaleString('en-IN')}</div><div>Entry: ${esc(s.entryStatus.replace('_',' '))}${open?'':', checked out'}</div><b>${d?'Due ₹'+d:'Nothing due'}</b>`;
   if(p)h+=`<div>${esc(p.method)} ₹${esc(p.amount)} awaiting verification ${p.method==='cash'?'':esc(p.id)}</div>`;
-  if(staff()&&open){
-    if(s.entryStatus==='pending_approval')h+=btn('Approve entry','approve',s.id,'go')+btn('Reject, not present','reject',s.id);
+  if(open&&s.checkoutRequestedAt)h+='<div><b>Check-out request bheja gaya, approval baaki</b></div>';
+  if(staff()){
+    if(open&&s.entryStatus==='pending_approval')h+=btn('Approve entry','approve',s.id,'go')+btn('Reject, not present','reject',s.id);
     if(p)h+=btn('Verify payment','verify',p.id,'go')+btn('Decline payment','decline',p.id);
     else if(d)h+=btn('Take cash ₹'+d,'take',s.id);
     const num=tenDigits(s.phone||'');
@@ -127,10 +128,13 @@ function card(s){
       if(d)h+=`<a href="sms:+91${num}?body=${encodeURIComponent(`AutoPark due for ${s.plateNumber}: ₹${d}`)}">${btn('SMS reminder','none')}</a>`;
       h+=`<a href="tel:${num}">${btn('Call driver','none')}</a>`;
     }
-    h+=btn('Check out','out',s.id);
-  }else if(!staff()&&d&&!p){
+    if(open)h+=s.checkoutRequestedAt?btn('Approve check-out','out',s.id,'go')+btn('Decline check-out','noout',s.id):btn('Check out','out',s.id);
+  }else{
+    if(open&&!s.checkoutRequestedAt&&s.entryStatus!=='rejected')h+=btn('Request check-out','askout',s.id);
+    if(d&&!p){
     if(cfg?.upiId)h+=`<a href="upi://pay?pa=${encodeURIComponent(cfg.upiId)}&pn=AutoPark&am=${d}&cu=INR">${btn('Pay ₹'+d+' in UPI app','none','','go')}</a>`;
-    h+=inp('utr'+s.id,'12-digit UTR')+btn('Submit UPI payment','upi',s.id)+btn('I gave cash to staff','cash',s.id)+'<div>Or pay later, before check-out.</div>';
+    h+=inp('utr'+s.id,'12-digit UTR')+btn('Submit UPI payment','upi',s.id)+btn('I gave cash to staff','cash',s.id)+'<div>Abhi pay karo, ya baad me.</div>';
+    }
   }
   return h+'</div>';
 }
@@ -214,7 +218,7 @@ async function cleanup(){
     if(localStorage.getItem('cleaned')===todayIST())return;
     for(const [c,f] of [['parkingSessions','checkOutTime'],['payments','createdAt']])for(let i=0;i<10;i++){
       const r=await F.getDocs(F.query(col(c),F.where(f,'<',cutoff()),F.limit(400)));
-      const old=r.docs.filter(d=>d.data().parkingStatus!=='checked_in'&&d.data().status!=='pending');
+      const old=r.docs.filter(d=>d.data().parkingStatus!=='checked_in'&&!d.data().hasDue&&d.data().status!=='pending');
       if(!old.length)break;
       const b=F.writeBatch(db);old.forEach(d=>b.delete(d.ref));await b.commit();
     }
@@ -437,14 +441,17 @@ const actions={
   cash:id=>pay(id,'cash'),
   take:id=>{const s=find(id),amount=due(s),b=F.writeBatch(db);if(!confirm(s.plateNumber+': ₹'+amount+' cash mil gaya?'))return;
     b.set(F.doc(col('payments')),{sessionId:id,driverUid:s.driverUid,amount,method:'cash',status:'verified',verifiedBy:user.uid,createdAt:F.serverTimestamp()});
-    b.update(ref('parkingSessions',id),{amountPaid:F.increment(amount)});run(b.commit())},
+    b.update(ref('parkingSessions',id),{amountPaid:F.increment(amount),hasDue:false});run(b.commit())},
   verify:id=>{const p=pays.find(x=>x.id===id),b=F.writeBatch(db);
     b.update(ref('payments',id),{status:'verified',verifiedBy:user.uid,verifiedAt:F.serverTimestamp()});
-    b.update(ref('parkingSessions',p.sessionId),{amountPaid:F.increment(p.amount)});run(b.commit())},
+    const x=find(p.sessionId);
+    b.update(ref('parkingSessions',p.sessionId),{amountPaid:F.increment(p.amount),...(x&&{hasDue:x.parkingStatus!=='checked_in'&&due(x)>p.amount})});run(b.commit())},
   decline:id=>run(F.updateDoc(ref('payments',id),{status:'rejected',verifiedBy:user.uid})),
   approve:id=>run(F.updateDoc(ref('parkingSessions',id),{entryStatus:'approved'})),
   reject:id=>close(id,{entryStatus:'rejected'},find(id).amountPaid>0?'Refund this driver ₹'+find(id).amountPaid:''),
-  out:id=>{const s=find(id);if(due(s)||waiting(id))return say('Collect and verify payment before check-out.');if(confirm(s.plateNumber+' ko check out karein?'))close(id,{})}
+  out:id=>{const s=find(id),d=due(s);if(confirm(s.plateNumber+(d?': ₹'+d+' baaki hai. Phir bhi':' ko')+' check out karein?'))close(id,{hasDue:d>0})},
+  askout:id=>run(F.updateDoc(ref('parkingSessions',id),{checkoutRequestedAt:F.serverTimestamp()})),
+  noout:id=>run(F.updateDoc(ref('parkingSessions',id),{checkoutRequestedAt:F.deleteField()}))
 };
 const find=id=>sessions.find(s=>s.id===id);
 function pay(id,method,utr){
@@ -454,7 +461,7 @@ function pay(id,method,utr){
 function close(id,extra,note){
   if(note&&!confirm(note+'. Continue?'))return;
   const b=F.writeBatch(db);
-  b.update(ref('parkingSessions',id),{...extra,parkingStatus:'checked_out',checkOutTime:F.serverTimestamp()});
+  b.update(ref('parkingSessions',id),{...extra,parkingStatus:'checked_out',checkOutTime:find(id).checkoutRequestedAt||F.serverTimestamp()});
   b.delete(ref('activeSessions',find(id).plateNumber));run(b.commit());
 }
 document.addEventListener('click',async e=>{
