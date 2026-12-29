@@ -155,6 +155,7 @@ function render(){
   if(tab==='more'&&me.role==='admin')h+=`<div class="c"><b>Settings</b>${inp('rate','Daily fee ₹',cfg?.dailyRate)}${inp('upiid','UPI ID',cfg?.upiId)}${btn('Save settings','settings')}</div>`;
   if(tab==='add'&&cfg)h+=`<div class="c"><b>${staff()?'Add walk-in':'Check in'}</b>${inp('plate','Number plate')}${btn('🎥 Live scan','live','','go')}${btn('📷 Scan plate','scan')}${staff()?inp('wname','Driver name')+inp('wphone','Phone'):''}${btn('Check in','in','','go')}</div>`;
   if(tab==='reports')h+=`<div class="c"><b>Reports</b>${[['1','Today'],['7','Last 7 days'],['30','Last 30 days'],['month','This month'],['last','Last month']].map(([k,t])=>btn(t,'period',k)).join('')}${summary?`<div>${esc(summary)}</div><a href="mailto:?subject=AutoPark%20summary&body=${encodeURIComponent(summary)}">${btn('Email summary','none')}</a>`:''}<div>From / To</div><input type="date" id="from"><input type="date" id="to">${btn('Show selected dates','custom','','go')}${btn('Download CSV','csv')}</div>`;
+  if(tab==='home'&&staff())h+=btn('📷 Scan karke approve karo','live','approve','go');
   if(tab==='home')h+=inp('q','🔍 Number, naam ya phone',val('q'))+(full()?btn('🕘 Full history','history'):'')+`<div id="list">${listHtml(val('q'))}</div>`;
   if(tab==='more'&&me.role==='admin')h+=btn('👥 Manage staff','team')+(team?`<div class="c">${inp('sphone','Mobile number of the new staff')}${btn('Make staff','mkstaff','','go')}${team.map(t=>`<div>${esc(t.name)} · ${esc(t.phone)}</div>`+btn('History: '+(t.canHistory?'ON':'OFF'),'allow',t.id,t.canHistory?'go':'')+btn('Remove staff','unstaff',t.id)).join('')||'<div>No staff yet.</div>'}</div>`:'');
   if(tab==='more'){
@@ -252,6 +253,41 @@ async function history(){
   $('list').insertAdjacentHTML('afterbegin',`<div class="c" id="history"><b>History: ${past.length} visits, paid ₹${past.reduce((n,x)=>n+(x.amountPaid||0),0)}</b>${rows}</div>`);
   say(past.length?'':'No history found. Check the spelling.');
 }
+// Scan and approve, then open the camera again for the next rickshaw.
+function approvePlate(plate){
+  const x=sessions.find(v=>v.plateNumber===plate&&v.parkingStatus==='checked_in');
+  if(!x)say(plate+': is number ki koi entry nahi mili.');
+  else if(x.entryStatus!=='pending_approval')say(plate+': pehle se approved hai.');
+  else if(confirm(plate+'\n'+x.driverName+'\nEntry approve karein?')){actions.approve(x.id)}
+  setTimeout(()=>live('approve'),1200);
+}
+// Last 4 digits -> saved details. The list is loaded once per login.
+let saved,savedFor;
+async function suggest(text){
+  document.getElementById('hits')?.remove();
+  const d=norm(text);if(!/^\d{4}$/.test(d))return;
+  if(savedFor!==user.uid){
+    try{
+      const r=await F.getDocs(staff()?col('vehicles'):F.query(col('vehicles'),F.where('ownerUid','==',user.uid)));
+      saved=new Map(r.docs.map(x=>[x.id,x.data()]));savedFor=user.uid;
+    }catch(e){return say('Saved gaadi ki list nahi khuli. Poora number likho.')}
+  }
+  if(norm(val('plate'))!==d)return;
+  const hits=[...saved.keys()].filter(k=>k.endsWith(d));
+  if(!hits.length)return say('Ye gaadi saved nahi hai. Poora number aur details bharo.');
+  if(hits.length===1)return fill(hits[0]);
+  const box=document.createElement('div');box.id='hits';
+  box.innerHTML=hits.map(k=>btn(esc(k+' · '+(saved.get(k).driverName||'')),'pick',k)).join('');
+  $('plate').after(box);
+}
+function fill(k){
+  const v=saved.get(k);document.getElementById('hits')?.remove();
+  $('plate').value=k;
+  if($('wname'))$('wname').value=v.driverName||'';
+  if($('wphone'))$('wphone').value=v.phone||'';
+  say(k+' ki details bhar gayi. Check karke Check in dabao.');
+}
+document.addEventListener('input',e=>{if(e.target.id==='plate')suggest(e.target.value)});
 async function lookup(plate){
   if(!sessions.some(x=>x.plateNumber===plate&&x.parkingStatus==='checked_in'))return say('Not parked. Check the number, then tap Check in.');
   tab='home';render();
@@ -282,7 +318,7 @@ async function removeStaff(id){
 }
 
 // Same account, two ways to sign in. It can misread, so the person always checks the result.
-const STATES='AN AP AR AS BR CG CH DD DL DN GA GJ HP HR JH JK KA KL LA LD MH ML MN MP MZ NL OD OR PB PY RJ SK TN TR TS UK UP WB';
+const STATES='AN AP AR AS BR CG CH DD DL DN GA GJ HP HR JH JK KA KL LA LD MH ML MN MP MZ NL OD OR PB PY RJ SK TG TN TR TS UK UP WB';
 const toL={0:'O',1:'I',2:'Z',5:'S',6:'G',8:'B'}, toD={O:0,D:0,Q:0,I:1,L:1,Z:2,S:5,G:6,B:8};
 const findPlate=t=>{
   const x=norm(t);let best='',score=99;
@@ -328,7 +364,7 @@ async function readPlate(img,iw,ih,part,shape){
   return {plate:r.score>.6?findPlate(r.text):'',score:r.score};
 }
 // Live camera: fill the box only after the same plate is read three times.
-async function live(){
+async function live(mode){
   liveStop?.();
   const box=document.createElement('div');
   box.style.cssText='position:fixed;inset:0;z-index:9;background:#000;color:#fff;padding:12px;overflow:auto';
@@ -354,6 +390,7 @@ async function live(){
         votes[plate]=(votes[plate]||0)+1;
         if(votes[plate]>=(sessions.some(s=>s.plateNumber===plate)?2:3)){
           stop();navigator.vibrate?.(200);
+          if(mode==='approve')return approvePlate(plate);
           if(!confirm(plate+'\nGaadi ki plate se milta hai?'))return say('Dobara scan karo ya number type karo.');
           if($('plate'))$('plate').value=plate;
           say(plate+' — ab Check in dabao.');
@@ -397,6 +434,7 @@ async function checkIn(){
     const v=await F.getDoc(ref('vehicles',plate)).catch(()=>null);
     name=val('wname')||v?.data()?.driverName||'';phone=val('wphone')||v?.data()?.phone||'';uid=v?.data()?.ownerUid||null;
     if(!name)return say('Enter the driver name.');
+    saved?.set(plate,{driverName:name,phone});
     run(F.setDoc(ref('vehicles',plate),{plateNumber:plate,driverName:name,phone,isActive:true,updatedAt:F.serverTimestamp()},{merge:true}));
   }else{
     const mine=await F.getDocs(F.query(col('vehicles'),F.where('ownerUid','==',uid)));
@@ -420,6 +458,7 @@ const linked=async p=>{
   catch(e){say(e.code==='auth/requires-recent-login'?'Sign out karke dobara sign in karo, phir try karo.':e.code==='auth/credential-already-in-use'?'Yeh Google account kisi aur login se juda hai.':e.message)}
 };
 const actions={
+  pick:fill,
   linkp:()=>{const pw=val('newpw');if(pw.length<6)return say('Password 6+ characters ka rakho.');return linked(()=>A.linkWithCredential(auth.currentUser,A.EmailAuthProvider.credential(auth.currentUser.email,pw)))},
   tab:t=>{tab=t;say('');render();scrollTo(0,0)},
   signin:()=>A.signInWithEmailAndPassword(auth,val('email'),val('pass')),
