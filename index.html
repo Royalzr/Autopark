@@ -53,18 +53,25 @@ A.onAuthStateChanged(auth,async u=>{
   // Screen badalne se pehle form ke values save karo
   form={name:val('name'),phone:val('phone')};
   say('Signing in… internet slow ho toh thoda ruko.');$('view').innerHTML='<div class="c">Account khul raha hai…</div>'+btn('Sign out','signout');
-  subs.push(F.onSnapshot(ref('users',u.uid),async d=>{
+  let missing=false;
+  const slow=setTimeout(()=>say('Server se jawab nahi aa raha. Internet check karo, ya page band karke dobara kholo.'),20000);
+  subs.push(()=>clearTimeout(slow));
+  // includeMetadataChanges: without it the server's "no profile" answer can be skipped after a cached one
+  subs.push(F.onSnapshot(ref('users',u.uid),{includeMetadataChanges:true},async d=>{
     if(!d.exists()){
-      if(d.metadata.fromCache)return;
+      if(d.metadata.fromCache||missing)return;
+      missing=true;clearTimeout(slow);
       await new Promise(r=>setTimeout(r,500));
       if(tenDigits(form.phone))return makeProfile();
       bounce('Is account ka profile nahi hai. Naam aur mobile number bhi bharo, phir Sign in dabao.');
       return;
     }
+    clearTimeout(slow);
+    if(me&&JSON.stringify(me)===JSON.stringify(d.data()))return;
     if(!me)say('');
     const first=!me, changed=me&&me.role!==d.data().role, perm=me&&me.canHistory!==d.data().canHistory;me=d.data();if(changed)alertMe('Your role is now '+me.role,'role');
     if(first||changed){team=null;summary='';listen();cleanup()}if(perm)summary='';render();
-  },e=>say(e.message)));
+  },e=>{clearTimeout(slow);say(e.message)}));
 });
 
 // No separate profile page: go back to the login screen with the reason.
