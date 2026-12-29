@@ -16,13 +16,12 @@ body{padding-bottom:110px}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px;background:var(--card);max-width:30rem;margin:auto}
 nav button{margin:0;padding:4px;font-size:15px}
 </style>
-<link rel="manifest" href="manifest.json"><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"><link rel="manifest" href="manifest.json"><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
 <h1>AutoPark Pro</h1><div id="msg" role="status"></div><div id="view">Loading…</div>
 <script type="module">
 const firebaseConfig={apiKey:"AIzaSyAszH2DnTADwZ8wsxAqRoFEvBo--4flHHk",authDomain:"autopark-pro.firebaseapp.com",projectId:"autopark-pro",appId:"1:515902114321:web:83bd410ac2cfbd3431ffb0"};
 const V='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
-const {initializeApp}=await import(V+'app.js');
-const A=await import(V+'auth.js'), F=await import(V+'firestore.js');
+const [{initializeApp},A,F]=await Promise.all(['app.js','auth.js','firestore.js'].map(f=>import(V+f)));
 const app=initializeApp(firebaseConfig), auth=A.getAuth(app);
 const db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
 
