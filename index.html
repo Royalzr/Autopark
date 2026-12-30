@@ -52,7 +52,7 @@ const btn=(t,a,id='',c='')=>`<button class="${c}" data-a="${a}" data-id="${esc(i
 const inp=(id,ph,v='')=>`<input id="${id}" placeholder="${ph}" value="${esc(v)}">`;
 
 A.onAuthStateChanged(auth,async u=>{
-  [...subs,...dataSubs].forEach(f=>f());subs=[];dataSubs=[];user=u;me=null;receipt=hand=null;sessions=[];pays=[];say('');
+  [...subs,...dataSubs].forEach(f=>f());subs=[];dataSubs=[];user=u;me=null;hand=null;sessions=[];pays=[];say('');
   if(!u){say(notice);notice='';$('view').innerHTML='<div class="c">Pehli baar? Sab bharo aur <b>Create account</b> dabao. Account hai? Sirf email, password aur <b>Sign in</b>.</div>'+inp('name','Name (new account)')+inp('phone','Phone (new account)')+inp('email','Email')+'<input id="pass" type="password" placeholder="Password (6+ characters)">'+btn('Sign in','signin','','go')+btn('Create account','signup')+btn('Password bhool gaye?','reset');return}
   // Screen badalne se pehle form ke values save karo
   form={name:val('name'),phone:val('phone')};
@@ -153,7 +153,7 @@ function takeAll(id){
     b.set(F.doc(col('payments')),{sessionId:x.id,driverUid:x.driverUid,amount,method,status:'verified',verifiedBy:user.uid,createdAt:F.serverTimestamp()});
     b.update(ref('parkingSessions',x.id),{amountPaid:F.increment(amount),hasDue:false});
   }
-  saveWithReceipt(b,{phone:t.phone,driverName:t.name},t.items.slice(0,200).reduce((n,i)=>n+i.amount,0),method);
+  run(b.commit());
 }
 function card(s){
   const d=due(s), p=waiting(s.id), open=s.parkingStatus==='checked_in';
@@ -192,7 +192,6 @@ function render(){
   if(tab==='more'&&me.role==='admin')h+=`<div class="c"><b>Settings</b>${inp('rate','Daily fee ₹',cfg?.dailyRate)}${inp('upiid','UPI ID',cfg?.upiId)}${btn('Save settings','settings')}</div>`;
   if(tab==='add'&&cfg)h+=`<div class="c"><b>${staff()?'Add walk-in':'Check in'}</b>${inp('plate','Number plate')}${btn('🎥 Live scan','live','','go')}${btn('📷 Scan plate','scan')}${staff()?inp('wname','Driver name')+inp('wphone','Phone'):''}${btn('Check in','in','','go')}</div>`;
   if(tab==='reports')h+=`<div class="c"><b>Reports</b>${[['1','Today'],['7','Last 7 days'],['30','Last 30 days'],['month','This month'],['last','Last month']].map(([k,t])=>btn(t,'period',k)).join('')}${summary?`<div>${esc(summary)}</div><a href="mailto:?subject=AutoPark%20summary&body=${encodeURIComponent(summary)}">${btn('Email summary','none')}</a>`:''}<div>From / To</div><input type="date" id="from"><input type="date" id="to">${btn('Show selected dates','custom','','go')}${btn('Download CSV','csv')}</div>`;
-  if(receipt&&staff())h+=receiptCard();
   if(tab==='reports'&&me.role==='admin')h+=handCard();
   if(tab==='home')h+=`<details class="c" ontoggle="window.helpOpen=this.open" ${window.helpOpen?'open':''}><summary>❓ App kaise chalayein</summary>${(staff()?['1️⃣ Nayi gaadi: neeche ➕ Check in dabao','2️⃣ Number scan karo ya aakhri 4 number likho','3️⃣ Driver ki entry: Scan karke approve karo','4️⃣ Gaadi jaaye: Check out dabao']:['1️⃣ Gaadi lagayi: neeche ➕ Check in dabao','2️⃣ Staff approve karega','3️⃣ Gaadi le jaani hai: Request check-out dabao','4️⃣ Paisa dena hai: UPI ya cash ka button dabao']).map(t=>`<div>${t}</div>`).join('')}<div>${['hi','hg','en'].map(l=>`<a href="${me.role==='admin'?'admin':staff()?'staff':'driver'}_${l}.mp4" target="_blank" style="display:block;padding:12px 0;color:inherit;font-weight:700">▶️ ${l==='hi'?'वीडियो देखें (हिंदी)':l==='hg'?'Video dekho (Hinglish)':'Watch video (English)'}</a>`).join('')}</div></details>`;
   if(tab==='home'&&staff()){const all=dues();if(all.length)h+=`<details class="c" ontoggle="window.dueOpen=this.open" ${window.dueOpen?'open':''}><summary>📢 Sabko payment reminder (${all.length} driver, ₹${all.reduce((n,t)=>n+t.total,0)})</summary>${all.map(t=>`<div class="c"><b>${sent.has(t.phone)?'✅ ':''}${esc(t.name)} ₹${t.total}</b>${waButton(t,'WhatsApp bhejo')}<a data-sent="${t.phone}" href="sms:+91${t.phone}?body=${encodeURIComponent(dueText(t))}">${btn('SMS reminder','none')}</a><a href="tel:${t.phone}">${btn('Call driver','none')}</a>${btn('₹'+t.total+' cash mila','takeall',t.phone+':cash')}${btn('₹'+t.total+' UPI mila','takeall',t.phone+':upi')}</div>`).join('')}</details>`}
@@ -530,7 +529,6 @@ const linked=async p=>{
   catch(e){say(e.code==='auth/requires-recent-login'?'Sign out karke dobara sign in karo, phir try karo.':e.code==='auth/credential-already-in-use'?'Yeh Google account kisi aur login se juda hai.':e.message)}
 };
 const actions={
-  rclose:()=>{receipt=null;render()},
   hand:loadHand,
   hsave:saveHand,
   pick:fill,
@@ -564,11 +562,11 @@ const actions={
   cash:id=>pay(id,'cash'),
   take:id=>{const s=find(id),amount=due(s),b=F.writeBatch(db);if(!confirm(s.plateNumber+': ₹'+amount+' cash mil gaya?'))return;
     b.set(F.doc(col('payments')),{sessionId:id,driverUid:s.driverUid,amount,method:'cash',status:'verified',verifiedBy:user.uid,createdAt:F.serverTimestamp()});
-    b.update(ref('parkingSessions',id),{amountPaid:F.increment(amount),hasDue:false});saveWithReceipt(b,s,amount,'cash')},
+    b.update(ref('parkingSessions',id),{amountPaid:F.increment(amount),hasDue:false});run(b.commit())},
   verify:id=>{const p=pays.find(x=>x.id===id),b=F.writeBatch(db);
     b.update(ref('payments',id),{status:'verified',verifiedBy:user.uid,verifiedAt:F.serverTimestamp()});
     const x=find(p.sessionId);
-    b.update(ref('parkingSessions',p.sessionId),{amountPaid:F.increment(p.amount),...(x&&{hasDue:x.parkingStatus!=='checked_in'&&due(x)>p.amount})});x?saveWithReceipt(b,x,p.amount,p.method):run(b.commit())},
+    b.update(ref('parkingSessions',p.sessionId),{amountPaid:F.increment(p.amount),...(x&&{hasDue:x.parkingStatus!=='checked_in'&&due(x)>p.amount})});run(b.commit())},
   decline:id=>run(F.updateDoc(ref('payments',id),{status:'rejected',verifiedBy:user.uid})),
   approve:id=>run(F.updateDoc(ref('parkingSessions',id),{entryStatus:'approved'})),
   reject:id=>close(id,{entryStatus:'rejected'},find(id).amountPaid>0?'Refund this driver ₹'+find(id).amountPaid:''),
@@ -577,17 +575,7 @@ const actions={
   noout:id=>run(F.updateDoc(ref('parkingSessions',id),{checkoutRequestedAt:F.deleteField()}))
 };
 const find=id=>sessions.find(s=>s.id===id);
-// WhatsApp receipt, shown only after the server has saved the payment.
-let receipt=null,hand=null;
-function saveWithReceipt(b,x,amount,method){
-  const c=b.commit(),phone=tenDigits(x.phone||'');
-  if(phone)c.then(()=>{receipt={phone,name:x.driverName,plate:x.plateNumber||'',amount,method};render()},()=>{});
-  return run(c);
-}
-function receiptCard(){
-  const r=receipt,text=`AutoPark raseed\n${r.name} ${r.plate}\nMila: ₹${r.amount} (${r.method.toUpperCase()})\nDate: ${new Date().toLocaleString('en-IN')}\nDhanyavaad!`;
-  return `<div class="c"><b>Paisa mila: ${esc(r.name)} ₹${r.amount}</b><a target="_blank" rel="noopener" href="https://wa.me/91${r.phone}?text=${encodeURIComponent(text)}">${btn('WhatsApp raseed bhejo','none','','go')}</a>${btn('Band karo','rclose')}</div>`;
-}
+let hand=null;
 // Shift handover (admin): money each person collected today, and cash actually handed over.
 async function loadHand(){
   try{
