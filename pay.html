@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AutoPark payment</title>
+<style>body{font:20px sans-serif;padding:20px;text-align:center}a,button{display:block;width:100%;box-sizing:border-box;padding:18px;margin:12px 0;border:2px solid #141414;border-radius:12px;background:#ffc400;color:#141414;font:bold 20px sans-serif;text-decoration:none}</style>
+<h1>AutoPark</h1><div id="v">Link sahi nahi hai.</div>
+<script>
+const q=new URLSearchParams(location.search),pa=q.get('pa')||'',am=Number(q.get('am'));
+if(/^[\w.-]+@[\w.-]+$/.test(pa)&&am>0&&am<=100000){
+  document.getElementById('v').innerHTML=`<h2>₹${am}</h2><p>UPI ID: <b>${pa}</b></p><a href="upi://pay?pa=${encodeURIComponent(pa)}&pn=AutoPark&am=${am}&cu=INR">UPI se pay karo</a><button id="c">UPI ID copy karo</button><p>Pay karne se pehle UPI ID aur naam check karo. Pay ke baad staff ko batao.</p>`;
+  document.getElementById('c').onclick=e=>navigator.clipboard.writeText(pa).then(()=>e.target.textContent='Copy ho gaya');
+}
+</script>
