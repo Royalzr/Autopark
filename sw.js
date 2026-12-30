@@ -10,7 +10,7 @@ self.addEventListener('fetch',e=>{
   const r=e.request, u=new URL(r.url);
   // Only app files and libraries. Login and database requests are never cached here.
   const lib=u.hostname==='www.gstatic.com'||u.hostname==='cdn.jsdelivr.net';
-  if(r.method!=='GET'||(!lib&&u.origin!==location.origin))return;
+  if(r.method!=='GET'||u.pathname.endsWith('.mp4')||(!lib&&u.origin!==location.origin))return;
   const page=r.mode==='navigate', key=page?'./':r;
   const net=fetch(r).then(res=>save(key,res));
   e.waitUntil(net.catch(()=>{}));
