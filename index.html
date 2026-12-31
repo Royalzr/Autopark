@@ -272,4 +272,733 @@ function render(preserveScroll=true){
   if(focusInfo&&$(focusInfo.id)){
     const el=$(focusInfo.id);
     el.focus({preventScroll:true});
-    try{if(focusInfo.start!==null&&typeof el.setSelectionRange==='function')el.setSelectio
+    try{if(focusInfo.start!==null&&typeof el.setSelectionRange==='function')el.setSelectionRange(focusInfo.start,focusInfo.end)}catch(e){}
+  }
+  if(preserveScroll)window.scrollTo(0,sy);
+  if(tab==='add'&&!staff()&&$('plate')&&!$('plate').value)ownPlate();
+}
+
+// Drivers see all their own active & past records; staff home shows parked, pending payment, or ungrouped dues unless searching.
+function listHtml(q){
+  const t=q.toLowerCase().replace(/\s/g,'');
+  const all=sessions.filter(s=>t||!staff()||s.parkingStatus==='checked_in'||waiting(s.id)||(due(s)&&!tenDigits(s.phone)))
+    .filter(s=>!t||[s.plateNumber,s.driverName,s.phone].join(' ').toLowerCase().replace(/\s/g,'').includes(t))
+    .sort((a,b)=>ms(b.checkInTime)-ms(a.checkInTime));
+  return (all.slice(0,limit).map(card).join('')||'<div class="c">No parking records.</div>')+(all.length>limit?btn('Show more ('+(all.length-limit)+')','more'):'');
+}
+document.addEventListener('input',e=>{if(e.target.id==='q'){limit=50;$('list').innerHTML=listHtml(e.target.value)}});
+
+const dayStart=d=>new Date(d+'T00:00:00+05:30');
+const todayIST=()=>new Date(Date.now()+198e5).toISOString().slice(0,10);
+const iso=d=>d.toISOString().slice(0,10);
+function period(kind,today){
+  const t=new Date(today+'T00:00:00Z'), y=t.getUTCFullYear(), m=t.getUTCMonth(), day=(yy,mm,dd)=>iso(new Date(Date.UTC(yy,mm,dd)));
+  if(kind==='7'||kind==='30')return [iso(new Date(t-(kind-1)*864e5)),today];
+  if(kind==='month')return [day(y,m,1),today];
+  if(kind==='last')return [day(y,m-1,1),day(y,m,0)];
+  return [today,today];
+}
+
+// Queries verified payments by verifiedAt, plus legacy payments that lack verifiedAt (by createdAt). Zero composite indexes.
+async function getVerifiedPayments(from,to){
+  const range=f=>to?[F.where(f,'>=',from),F.where(f,'<',to)]:[F.where(f,'>=',from)];
+  const [byVer,byCre]=await Promise.all([
+    F.getDocs(F.query(col('payments'),...range('verifiedAt'))),
+    F.getDocs(F.query(col('payments'),...range('createdAt')))
+  ]);
+  const m=new Map();
+  for(const d of byVer.docs){const x=d.data();if(x.status==='verified')m.set(d.id,x)}
+  for(const d of byCre.docs){const x=d.data();if(x.status==='verified'&&!x.verifiedAt&&!m.has(d.id))m.set(d.id,x)}
+  return [...m.values()];
+}
+
+async function report(a,b){
+  if((dayStart(b)-dayStart(a))/864e5>30)return say('Ek baar me 31 din tak ka report chuno.');
+  if(b<a)return say('The To date is before the From date.');
+  say('Counting…');
+  const from=dayStart(a), to=new Date(+dayStart(b)+864e5), within=f=>[F.where(f,'>=',from),F.where(f,'<',to)];
+  const count=async f=>(await F.getCountFromServer(F.query(col('parkingSessions'),...within(f)))).data().count;
+  const [entries,exits,paid]=await Promise.all([count('checkInTime'),count('checkOutTime'),getVerifiedPayments(from,to)]);
+  const sum=m=>paid.filter(p=>p.method===m).reduce((n,p)=>n+p.amount,0), cash=sum('cash'), upi=sum('upi');
+  summary=`${a} to ${b}: Entries ${entries}, Exits ${exits}, Cash ₹${cash}, UPI ₹${upi}, Total ₹${cash+upi}`;
+  say('');render();
+  if($('from')){$('from').value=a;$('to').value=b}
+}
+
+async function csv(){
+  const a=val('from')||todayIST(), b=val('to')||a;
+  if(b<a)return say('The To date is before the From date.');
+  if((dayStart(b)-dayStart(a))/864e5>30)return say('Ek baar me 31 din tak ka report chuno.');
+  say('Preparing report…');
+  const r=await F.getDocs(F.query(col('parkingSessions'),F.where('checkInTime','>=',dayStart(a)),F.where('checkInTime','<',new Date(+dayStart(b)+864e5)),F.orderBy('checkInTime')));
+  const cell=v=>{let x=String(v??'');if(/^[=+\-@\t\r]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"'};
+  const time=t=>t?t.toDate().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}):'';
+  const rows=[['Plate','Driver','Phone','Check in','Check out','Entry','Parking','Daily rate','Paid','Due']].concat(
+    r.docs.map(d=>d.data()).map(x=>[x.plateNumber,x.driverName,x.phone,time(x.checkInTime),time(x.checkOutTime),x.entryStatus,x.parkingStatus,x.dailyRate,x.amountPaid,due(x)])
+  );
+  const l=document.createElement('a');
+  const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(x=>x.map(cell).join(',')).join('\r\n')],{type:'text/csv'}));
+  l.href=url;l.download=`autopark-${a}-to-${b}.csv`;l.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  try{localStorage.setItem('lastCsv',todayIST())}catch(e){}
+  say(r.size+' entries downloaded.');render();
+}
+
+const cutoff=(months=12)=>{const d=new Date();d.setMonth(d.getMonth()-months);return d};
+function cleanupCard(){
+  const m=val('cleanMonths')||'12';
+  return `<div class="c"><b>Purane records saaf karo</b><div>Pehle <b>Download CSV</b> se backup zaroor le lo. Sirf closed aur paid records delete honge.</div><select id="cleanMonths"><option value="12" ${m==='12'?'selected':''}>12 mahine se purane</option><option value="6" ${m==='6'?'selected':''}>6 mahine se purane</option><option value="3" ${m==='3'?'selected':''}>3 mahine se purane</option></select>${btn('Delete old closed records','cleanup')}</div>`;
+}
+// Manual admin cleanup (replaces silent auto-delete so tax/audit records are never lost unexpectedly).
+async function cleanup(){
+  if(me.role!=='admin')return;
+  const months=Number(val('cleanMonths')||12);
+  if(!confirm(`Kya aapne CSV backup le liya hai?\n${months} mahine se purane closed aur paid records hamesha ke liye delete honge.`))return;
+  try{
+    say('Cleaning old records…');
+    const cut=cutoff(months);let delS=0,delP=0,more=false;
+    for(const [c,f] of [['parkingSessions','checkOutTime'],['payments','createdAt']]){
+      for(let i=0;i<10;i++){
+        const r=await F.getDocs(F.query(col(c),F.where(f,'<',cut),F.limit(400)));
+        const old=r.docs.filter(d=>d.data().parkingStatus!=='checked_in'&&!d.data().hasDue&&d.data().status!=='pending');
+        if(!old.length)break;
+        const b=F.writeBatch(db);old.forEach(d=>b.delete(d.ref));await b.commit();
+        if(c==='parkingSessions')delS+=old.length;else delP+=old.length;
+        if(i===9&&r.size===400)more=true;
+      }
+    }
+    say(`Deleted — Parking: ${delS}, Payments: ${delP}.${more?' Aur purane records bache hain, dobara dabao.':''}`);
+  }catch(e){say('Old record cleanup failed: '+e.message)}
+}
+
+// Staff history search: phone (10 digits), number plate, or the start of a driver name.
+async function history(){
+  if(!full())return say('Ask the admin for history permission.');
+  const q=val('q');if(q.length<3)return say('Type at least 3 letters or numbers in Search.');
+  say('Searching history…');
+  const phone=tenDigits(q), plate=norm(q), base=col('parkingSessions');
+  let filters;
+  if(phone&&/^[\d+\s-]+$/.test(q))filters=[[F.where('phone','in',[phone,'+91'+phone,'0'+phone])]];
+  else if(/\d/.test(q))filters=[[F.where('plateNumber','==',plate)]];
+  else filters=[...new Set([q,q.toLowerCase(),q.toUpperCase(),q[0].toUpperCase()+q.slice(1).toLowerCase()])]
+    .map(n=>[F.where('driverName','>=',n),F.where('driverName','<=',n+'\uf8ff'),F.limit(300)]);
+  const found=new Map();
+  const snaps=await Promise.all(filters.map(f=>F.getDocs(F.query(base,...f))));
+  snaps.forEach(s=>s.docs.forEach(d=>found.set(d.id,d.data())));
+  const past=[...found.values()].sort((a,b)=>ms(b.checkInTime)-ms(a.checkInTime));
+  const day=t=>t?new Date(ms(t)).toLocaleDateString('en-IN'):'';
+  const rows=past.map(x=>`<div class="c"><b>${esc(x.plateNumber)}</b> · ${esc(x.driverName)} ${esc(x.phone)}<div>In ${day(x.checkInTime)}${x.checkOutTime?' · Out '+day(x.checkOutTime):' · Parked'} · Paid ₹${esc(x.amountPaid)}</div></div>`).join('');
+  $('history')?.remove();
+  $('list').insertAdjacentHTML('afterbegin',`<div class="c" id="history"><b>History: ${past.length} visits, paid ₹${past.reduce((n,x)=>n+(x.amountPaid||0),0)}</b>${rows}</div>`);
+  say(past.length?'':'No history found. Check the spelling.');
+}
+
+// Scan and approve, then open the camera again for the next rickshaw (cancelled cleanly if app hidden).
+let approveTimer=null;
+function clearApproveTimer(){if(approveTimer){clearTimeout(approveTimer);approveTimer=null}}
+function approvePlate(plate){
+  const x=sessions.find(v=>v.plateNumber===plate&&v.parkingStatus==='checked_in');
+  if(!x)say(plate+': is number ki koi entry nahi mili.');
+  else if(seen(x))say(plate+': pehle se mil chuki hai.');
+  else if(!pend(x)){mili(x.id);say(plate+': mil gayi ✅')}
+  else if(confirm(plate+'\n'+x.driverName+'\nEntry approve karein?')){mili(x.id)}
+  clearApproveTimer();
+  approveTimer=setTimeout(()=>{approveTimer=null;if(!document.hidden)live('approve')},1200);
+}
+
+// Last 4 digits -> saved details. The list is loaded once per login.
+let saved,savedFor;
+async function suggest(text){
+  document.getElementById('hits')?.remove();
+  const d=norm(text);if(!/^\d{4}$/.test(d))return;
+  if(savedFor!==user.uid){
+    try{
+      const r=await F.getDocs(staff()?col('vehicles'):F.query(col('vehicles'),F.where('ownerUid','==',user.uid)));
+      saved=new Map(r.docs.map(x=>[x.id,x.data()]));savedFor=user.uid;
+    }catch(e){return say('Saved gaadi ki list nahi khuli. Poora number likho.')}
+  }
+  if(norm(val('plate'))!==d)return;
+  const hits=[...saved.keys()].filter(k=>k.endsWith(d));
+  if(!hits.length)return say('Ye gaadi saved nahi hai. Poora number aur details bharo.');
+  if(hits.length===1)return fill(hits[0]);
+  const box=document.createElement('div');box.id='hits';
+  box.innerHTML=hits.map(k=>btn(esc(k+' · '+(saved.get(k).driverName||'')),'pick',k)).join('');
+  $('plate').after(box);
+}
+function fill(k){
+  const v=saved.get(k);document.getElementById('hits')?.remove();
+  $('plate').value=k;
+  if($('wname'))$('wname').value=v.driverName||'';
+  if($('wphone'))$('wphone').value=v.phone||'';
+  say(k+' ki details bhar gayi. Check karke Check in dabao.');
+}
+document.addEventListener('input',e=>{if(e.target.id==='plate')suggest(e.target.value)});
+
+// Admin: give a staff-entered rickshaw to the driver's own account.
+async function linkCar(){
+  const plate=norm(val('lplate')),phone=tenDigits(val('lphone'));
+  if(!plate||!phone)return say('Gaadi number aur 10 digit mobile number bharo.');
+  const found=(await F.getDocs(F.query(col('users'),F.where('phone','==',phone)))).docs.find(x=>x.data().role==='client');
+  if(!found)return say('Is number ka driver account nahi hai. Pehle driver account banaye.');
+  const v=await F.getDoc(ref('vehicles',plate));
+  if(!v.exists())return say('Ye gaadi saved nahi hai. Pehle iski entry karo.');
+  const mine=await F.getDocs(F.query(col('vehicles'),F.where('ownerUid','==',found.id)));
+  if(mine.docs.some(d=>d.id!==plate))return say('Is driver ke paas pehle se dusri gaadi judi hai.');
+  if(!confirm(plate+' ko '+found.data().name+' ('+phone+') se jodein?'))return;
+  const b=F.writeBatch(db);
+  b.update(ref('vehicles',plate),{ownerUid:found.id,driverName:found.data().name,phone,updatedAt:F.serverTimestamp()});
+  b.set(ref('myCar',found.id),{plateNumber:plate});
+  // Old staff-made entries have no owner: give them to this driver too.
+  const allOld=(await F.getDocs(F.query(col('parkingSessions'),F.where('plateNumber','==',plate)))).docs.filter(d=>!d.data().driverUid);
+  const old=allOld.slice(0,400), more=allOld.length-old.length;
+  old.forEach(d=>b.update(d.ref,{driverUid:found.id}));
+  saved=savedFor=undefined;
+  const ok=await run(b.commit());
+  if(ok&&more>0)say(`Pehle 400 purani entries link ho gayin. Baaki ${more} ke liye dobara Jodo dabao.`);
+}
+
+let own={};
+async function ownPlate(){
+  const id=user.uid;
+  if(own.id!==id){
+    try{const r=await F.getDocs(F.query(col('vehicles'),F.where('ownerUid','==',id)));own={id,plate:r.docs[0]?.id}}catch(e){return}
+  }
+  if(own.plate&&$('plate')&&!$('plate').value)$('plate').value=own.plate;
+}
+async function lookup(plate){
+  if(!sessions.some(x=>x.plateNumber===plate&&x.parkingStatus==='checked_in'))return say('Not parked. Check the number, then tap Check in.');
+  tab='home';render(false);
+  $('q').value=plate;limit=50;$('list').innerHTML=listHtml(plate);
+  if(full())await history();else say('Showing parked vehicles only.');
+}
+
+async function loadTeam(){
+  try{const r=await F.getDocs(F.query(col('users'),F.where('role','==','staff')));team=r.docs.map(d=>({id:d.id,...d.data()}));render()}catch(e){say(e.message)}
+}
+async function allow(id){
+  const t=team.find(x=>x.id===id);
+  try{say('Saving…');await F.updateDoc(ref('users',id),{canHistory:!t.canHistory});await loadTeam();say('Saved.')}catch(e){say(e.message)}
+}
+async function makeStaff(){
+  const phone=tenDigits(val('sphone'));if(!phone)return say('Enter a 10-digit mobile number.');
+  try{
+    say('Searching…');
+    const d=(await F.getDocs(F.query(col('users'),F.where('phone','==',phone)))).docs.find(x=>x.data().role==='client');
+    if(!d)return say('No client account with this number. Ask them to register first.');
+    await F.updateDoc(ref('users',d.id),{role:'staff',canHistory:false});
+    $('sphone').value='';await loadTeam();say(d.data().name+' is now staff.');
+  }catch(e){say(e.message)}
+}
+async function removeStaff(id){
+  try{say('Saving…');await F.updateDoc(ref('users',id),{role:'client',canHistory:false});await loadTeam();say('Staff removed.')}catch(e){say(e.message)}
+}
+
+// Indian number plate parser (supports BH-series and standard state codes).
+const STATES='AN AP AR AS BR CG CH DD DL DN GA GJ HP HR JH JK KA KL LA LD MH ML MN MP MZ NL OD OR PB PY RJ SK TG TN TR TS UK UP WB';
+const STATE_SET=new Set(STATES.split(' '));
+const toL={0:'O',1:'I',2:'Z',5:'S',6:'G',8:'B'}, toD={O:0,D:0,Q:0,I:1,L:1,Z:2,S:5,G:6,B:8};
+const findPlate=t=>{
+  const x=norm(t);let best='',score=99;
+  const bh=x.match(/\d{2}BH\d{4}[A-Z]{1,2}(?![A-Z0-9])/);if(bh)return bh[0];
+  for(let i=0;i<x.length;i++)for(const d of [2,1])for(const m of [2,1,3,0]){
+    const shape='LL'+'D'.repeat(d)+'L'.repeat(m)+'DDDD', w=x.slice(i,i+shape.length);
+    if(w.length<shape.length||/\d/.test(x[i+shape.length]||''))continue; // never cut off a digit
+    let out='',fixes=0;
+    for(let k=0;k<w.length;k++){
+      let c=w[k];const digit=/\d/.test(c);
+      if(digit!==(shape[k]==='D')){c=shape[k]==='D'?toD[c]:toL[c];fixes++}
+      if(c===undefined){out='';break}
+      out+=c;
+    }
+    const sc=fixes*10-out.length;
+    if(out&&fixes<=3&&STATE_SET.has(out.slice(0,2))&&sc<score){best=out;score=sc}
+  }
+  return best;
+};
+
+// Plate-only reader (fast-plate-ocr model, MIT licence) running on the phone.
+// Keep onnxruntime-web@1.27.0 and numThreads=1 for GitHub Pages compatibility (no COOP/COEP headers).
+let reader,liveStop;
+const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.27.0/dist/';
+async function loadReader(){
+  if(reader)return;
+  if(!window.ort)await new Promise((ok,no)=>{const j=document.createElement('script');j.src=ORT+'ort.wasm.min.js';j.onload=ok;j.onerror=()=>{j.remove();no(new Error('internet check karo'))};document.head.append(j)});
+  window.ort.env.wasm.wasmPaths=ORT;window.ort.env.wasm.numThreads=1;
+  reader=await window.ort.InferenceSession.create('plate.onnx');
+}
+function decode(p){
+  const A='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_';let text='',total=0;
+  for(let i=0;i<10;i++){let best=0;for(let j=1;j<37;j++)if(p[i*37+j]>p[i*37+best])best=j;if(A[best]!=='_'){text+=A[best];total+=p[i*37+best]}}
+  return {text,score:text?total/text.length:0};
+}
+// Reads the middle of a picture: part = share of its width, shape = width/height.
+async function readPlate(img,iw,ih,part,shape){
+  let w=iw*part,h=w/shape;if(h>ih){h=ih;w=h*shape}
+  const c=document.createElement('canvas');c.width=128;c.height=64;
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,(iw-w)/2,(ih-h)/2,w,h,0,0,128,64);
+  const d=x.getImageData(0,0,128,64).data,rgb=new Uint8Array(128*64*3);
+  for(let i=0,j=0;i<d.length;i+=4){rgb[j++]=d[i];rgb[j++]=d[i+1];rgb[j++]=d[i+2]}
+  const out=await reader.run({input:new window.ort.Tensor('uint8',rgb,[1,64,128,3])});
+  const r=decode(out.plate.data);
+  return {plate:r.score>.6?findPlate(r.text):'',score:r.score};
+}
+// Live camera: fill the box only after the same plate is read 2-3 times.
+async function live(mode){
+  clearApproveTimer();
+  liveStop?.();
+  const box=document.createElement('div');
+  box.style.cssText='position:fixed;inset:0;z-index:9;background:#000;color:#fff;padding:12px;overflow:auto';
+  box.innerHTML='<p id="lmsg">Camera khul raha hai…</p><div style="position:relative"><video playsinline muted autoplay style="width:100%;display:block"></video><div style="position:absolute;left:15%;top:50%;width:70%;aspect-ratio:2.2/1;transform:translateY(-50%);border:4px solid #ffc400"></div></div><button id="ltorch">🔦 Torch</button><button class="go">Band karo</button>';
+  document.body.append(box);
+  let open=true,stream,torch=false;
+  const stop=liveStop=()=>{open=false;clearApproveTimer();stream?.getTracks().forEach(t=>t.stop());box.remove()};
+  const msg=t=>{const el=box.querySelector('#lmsg');if(el)el.textContent=t};
+  box.querySelector('button.go').onclick=stop;
+  box.querySelector('#ltorch').onclick=async()=>{try{torch=!torch;await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch}]})}catch(e){msg('Is phone me torch nahi chala')}};
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920}}});
+    if(!open)return stream.getTracks().forEach(t=>t.stop());
+    const v=box.querySelector('video');v.srcObject=stream;await v.play();
+    msg('Plate reader load ho raha hai…');
+    await loadReader();
+    const votes={};let turn=0;
+    while(open){
+      // Alternate between the whole yellow box (two-line) and its middle strip (one-line).
+      const {plate}=await readPlate(v,v.videoWidth,v.videoHeight,.7,turn++%2?4.2:2.2);
+      if(!open)return;
+      if(plate){
+        votes[plate]=(votes[plate]||0)+1;
+        if(votes[plate]>=(sessions.some(s=>s.plateNumber===plate)?2:3)){
+          stop();navigator.vibrate?.(200);
+          if(mode==='approve')return approvePlate(plate);
+          if(!confirm(plate+'\nGaadi ki plate se milta hai?'))return say('Dobara scan karo ya number type karo.');
+          if($('plate'))$('plate').value=plate;
+          say(plate+' — ab Check in dabao.');
+          if(staff())await lookup(plate);
+          return;
+        }
+      }
+      msg(plate?'Padha: '+plate+' — phone seedha rakho':'Plate se peela box bharo');
+      await new Promise(r=>setTimeout(r,150));
+    }
+  }catch(e){if(open)msg('Live scan nahi chala: '+(e?.message||e)+'. Band karke number type karo.')}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearApproveTimer();liveStop?.()}});
+function scan(){
+  const f=document.createElement('input');f.type='file';f.accept='image/*';f.capture='environment';
+  f.onchange=async()=>{
+    if(!f.files[0])return;
+    say('Plate padh raha hai… pehli baar internet chahiye.');
+    try{
+      await loadReader();
+      const img=await createImageBitmap(f.files[0]);
+      let plate='',top=0;
+      for(const part of [.9,.7,.5,.35])for(const shape of [2.2,4.2]){
+        const r=await readPlate(img,img.width,img.height,part,shape);
+        if(r.plate&&r.score>top){plate=r.plate;top=r.score}
+      }
+      if(plate&&$('plate')){$('plate').value=plate;say('Number gaadi se milao, phir Check in dabao.');if(staff())await lookup(plate)}
+      else say('Padh nahi paya. Plate paas se photo me beech me lo, ya number type karo.');
+    }catch(e){say('Scan failed: '+(e?.message||'internet check karo')+'. Number type kar do.')}
+  };
+  f.hidden=true;document.querySelectorAll('input.scanfile').forEach(x=>x.remove());f.className='scanfile';document.body.append(f);
+  f.click();
+}
+
+async function checkIn(){
+  if(!cfg)return say('Pehle admin More me daily fee save kare.');
+  const plate=norm(val('plate'));
+  if(!/^[A-Z0-9]{6,12}$/.test(plate))return say('Enter the full number plate.');
+  const s=F.doc(col('parkingSessions'));
+  let name=me.name, phone=me.phone||'', uid=user.uid;
+  if(staff()){
+    const v=await F.getDoc(ref('vehicles',plate)).catch(()=>null);
+    name=(val('wname')||v?.data()?.driverName||'').trim().slice(0,100);
+    phone=validPhoneStr(val('wphone')||v?.data()?.phone||'');
+    uid=v?.data()?.ownerUid||null;
+    if(!name)return say('Enter the driver name.');
+    saved?.set(plate,{driverName:name,phone});
+    run(F.setDoc(ref('vehicles',plate),{plateNumber:plate,driverName:name,phone,isActive:true,updatedAt:F.serverTimestamp()},{merge:true}));
+  }else{
+    const mine=await F.getDocs(F.query(col('vehicles'),F.where('ownerUid','==',uid)));
+    // Client sirf apni ek rickshaw ki entry kar sakta hai.
+    if(mine.docs.length&&!mine.docs.some(d=>d.id===plate))return say('Aap sirf apni rickshaw '+mine.docs[0].id+' ki entry kar sakte ho.');
+    if(!mine.docs.length){
+      const v=F.writeBatch(db);
+      v.set(ref('vehicles',plate),{plateNumber:plate,ownerUid:uid,driverName:name,phone,verified:false,isActive:true,updatedAt:F.serverTimestamp()});
+      v.set(ref('myCar',uid),{plateNumber:plate});
+      try{await v.commit()}catch(e){return say('Ye number register nahi hua. Staff se baat karo.')}
+    }
+  }
+  const b=F.writeBatch(db);
+  b.set(s,{plateNumber:plate,driverUid:uid,driverName:name,phone,entryStatus:staff()?'approved':'pending_approval',parkingStatus:'checked_in',amountPaid:0,checkInTime:staff()?staffTime():F.serverTimestamp(),dailyRate:cfg.dailyRate});
+  b.set(ref('activeSessions',plate),{sessionId:s.id,driverUid:uid});
+  const c=b.commit(),ph=tenDigits(phone);
+  if(staff())tell(c,s.id,plate,name,ph);
+  await run(c);
+}
+
+const linked=async p=>{
+  try{say('Linking…');await p();render();say('Done. Password set ho gaya.')}
+  catch(e){say(e.code==='auth/requires-recent-login'?'Sign out karke dobara sign in karo, phir try karo.':e.code==='auth/credential-already-in-use'?'Yeh email login kisi aur account se juda hai.':e.message)}
+};
+const actions={
+  regs:loadRegs,
+  again,
+  day:loadDay,
+  mili,
+  nclose:()=>{note=null;render()},
+  hand:loadHand,
+  hsave:saveHand,
+  pick:fill,
+  takeall:takeAll,
+  linkcar:linkCar,
+  cleanup,
+  linkp:()=>{const pw=val('newpw');if(pw.length<6)return say('Password 6+ characters ka rakho.');return linked(()=>A.linkWithCredential(auth.currentUser,A.EmailAuthProvider.credential(auth.currentUser.email,pw)))},
+  tab:t=>{tab=t;say('');render(false);scrollTo(0,0)},
+  signin:()=>A.signInWithEmailAndPassword(auth,val('email'),val('pass')),
+  reset:async()=>{const m=val('email');if(!m)return say('Pehle apna email likho, phir yeh button dabao.');await A.sendPasswordResetEmail(auth,m);say('Agar is email ka account hai toh reset link bhej diya hai. Spam folder bhi dekho.')},
+  signup:()=>{
+    const name=val('name'), phone=tenDigits(val('phone')), email=val('email'), pass=val('pass');
+    if(!name||!phone)return say('Pehle Naam aur 10 digit mobile number bharo.');
+    if(!email||!email.includes('@'))return say('Sahi email bharo.');
+    if(pass.length<6)return say('Password 6+ characters ka rakho.');
+    form={name,phone};
+    return A.createUserWithEmailAndPassword(auth,email,pass);
+  },
+  signout:()=>A.signOut(auth),
+  in:checkIn,
+  alerts:async()=>{await Notification.requestPermission();render()},
+  scan,
+  live,
+  period:k=>report(...period(k,todayIST())),
+  custom:()=>report(val('from')||todayIST(),val('to')||val('from')||todayIST()),
+  history,
+  team:()=>{if(team){team=null;render()}else loadTeam()},
+  allow,
+  mkstaff:makeStaff,
+  unstaff:async id=>{if(confirm('Remove this staff member?'))await removeStaff(id)},
+  csv,
+  more:()=>{limit+=50;render()},
+  panel:()=>{panel=!panel;render()},
+  pref:k=>{prefs[k]=prefs[k]?0:1;try{localStorage.setItem('prefs',JSON.stringify(prefs))}catch(e){}render()},
+  settings:()=>{
+    const r=Number(val('rate'));
+    if(!(r>0&&r<=100000))return say('1 se 100000 ke beech daily fee bharo.');
+    return run(F.setDoc(ref('settings','appConfig'),{dailyRate:r,upiId:val('upiid')}));
+  },
+  upi:id=>{const u=val('utr'+id);if(!/^\d{12}$/.test(u))return say('The UTR must be 12 digits.');return pay(id,'upi',u)},
+  cash:id=>pay(id,'cash'),
+  take:id=>{
+    const s=find(id);if(!s)return;
+    const amount=due(s);if(!(amount>0))return;
+    if(!confirm(s.plateNumber+': ₹'+amount+' cash mil gaya?'))return;
+    const b=F.writeBatch(db);
+    b.set(F.doc(col('payments')),{sessionId:id,driverUid:s.driverUid??null,amount,method:'cash',status:'verified',verifiedBy:user.uid,createdAt:F.serverTimestamp(),verifiedAt:F.serverTimestamp()});
+    b.update(ref('parkingSessions',id),{amountPaid:F.increment(amount),hasDue:false});
+    return run(b.commit());
+  },
+  verify:async id=>{
+    const p=pays.find(x=>x.id===id);if(!p)return;
+    let x=find(p.sessionId);
+    const label=x?x.plateNumber:p.sessionId;
+    const utrInfo=p.utr||(p.method==='cash'?'':p.id);
+    if(!confirm(`${label}: ${p.method.toUpperCase()} ₹${p.amount}${utrInfo?'\nUTR: '+utrInfo:''}\nPayment sahi se mil gaya?`))return;
+    if(!x&&navigator.onLine){
+      try{const snap=await F.getDoc(ref('parkingSessions',p.sessionId));if(snap.exists())x={id:snap.id,...snap.data({serverTimestamps:'estimate'})}}catch(e){}
+    }
+    const b=F.writeBatch(db);
+    b.update(ref('payments',id),{status:'verified',verifiedBy:user.uid,verifiedAt:F.serverTimestamp()});
+    b.update(ref('parkingSessions',p.sessionId),{amountPaid:F.increment(p.amount),...(x&&{hasDue:x.parkingStatus!=='checked_in'&&due(x)>p.amount})});
+    return run(b.commit());
+  },
+  decline:id=>{
+    const p=pays.find(x=>x.id===id);if(!p)return;
+    if(!confirm(`₹${p.amount} (${p.method.toUpperCase()}) payment decline karein?`))return;
+    const b=F.writeBatch(db);
+    b.update(ref('payments',id),{status:'rejected',verifiedBy:user.uid,verifiedAt:F.serverTimestamp()});
+    if(p.utr)b.delete(ref('utrClaims',p.utr));
+    return run(b.commit());
+  },
+  approve:id=>run(F.updateDoc(ref('parkingSessions',id),{entryStatus:'approved'})),
+  reject:id=>{const s=find(id);if(!s)return;return close(id,{entryStatus:'rejected',hasDue:false},s.amountPaid>0?'Refund this driver ₹'+s.amountPaid:'')},
+  out:id=>{const s=find(id);if(!s)return;const d=due(s);if(confirm(s.plateNumber+(d?': ₹'+d+' baaki hai. Phir bhi':' ko')+' check out karein?'))return close(id,{hasDue:d>0})},
+  askout:id=>run(F.updateDoc(ref('parkingSessions',id),{checkoutRequestedAt:F.serverTimestamp()})),
+  noout:id=>run(F.updateDoc(ref('parkingSessions',id),{checkoutRequestedAt:F.deleteField()}))
+};
+
+const find=id=>sessions.find(s=>s.id===id);
+// Check-in message to the driver, sent by one tap from the staff phone.
+let note=null;
+function noteCard(){
+  const n=note,text=encodeURIComponent(`AutoPark: aapki gaadi ${n.plate} check-in ho gayi hai. ${n.at}`);
+  return `<div class="c"><b>${esc(n.plate)} check-in ho gayi (${esc(n.name)})</b>${n.due?`<div><b>⚠️ Purana baaki ₹${n.due}. Abhi maang lo.</b></div>`:''}${n.phone?`<a target="_blank" rel="noopener" href="https://wa.me/91${n.phone}?text=${text}">${btn('WhatsApp bhejo','none','','go')}</a><a href="sms:+91${n.phone}?body=${text}">${btn('SMS bhejo','none')}</a>`:''}${btn('Band karo','nclose')}</div>`;
+}
+const oldDue=(plate,phone,skip)=>sessions.filter(x=>x.id!==skip&&x.parkingStatus!=='checked_in'&&(x.plateNumber===plate||(phone&&tenDigits(x.phone||'')===phone))).reduce((n,x)=>n+due(x),0);
+function tell(c,id,plate,name,phone){
+  const at=new Date().toLocaleString('en-IN');
+  c.then(()=>{const d=oldDue(plate,phone,id);if(phone||d){note={phone,plate,name,at,due:d};render()}},()=>{});
+}
+
+// Regular vehicles: came in the last 2 nights and are not parked now.
+let regs=null,daytext='';
+const nightStart=n=>new Date(n+'T12:00:00+05:30');
+async function loadRegs(){
+  try{
+    const from=new Date(+nightStart(night())-2*864e5);
+    const r=await F.getDocs(F.query(col('parkingSessions'),F.where('checkInTime','>=',from)));
+    const m=new Map();
+    r.docs.map(d=>d.data()).filter(x=>x.entryStatus!=='rejected').sort((a,b)=>ms(a.checkInTime)-ms(b.checkInTime)).forEach(x=>m.set(x.plateNumber,x));
+    regs=[...m.values()].filter(x=>night(ms(x.checkInTime))!==night());say('');render();
+  }catch(e){say(e.message)}
+}
+function regList(q){
+  const here=new Set(sessions.filter(x=>x.parkingStatus==='checked_in').map(x=>x.plateNumber)),t=norm(q);
+  const rows=regs.filter(x=>!here.has(x.plateNumber)&&norm(x.plateNumber).includes(t)).sort((a,b)=>a.plateNumber.localeCompare(b.plateNumber));
+  return (rows.slice(0,30).map(x=>{const d=oldDue(x.plateNumber,tenDigits(x.phone||''));return `<div class="c"><span class="plate">${esc(x.plateNumber)}</span><div>${esc(x.driverName)}${d?' ⚠️ ₹'+d+' baaki':''}</div>${btn('✅ Check in','again',x.plateNumber,'go')}</div>`}).join('')||'<div>Koi gaadi baaki nahi.</div>')+(rows.length>30?`<div>Aur ${rows.length-30} gaadi. Number likh kar dhundo.</div>`:'');
+}
+function regCard(){
+  return `<div class="c"><b>Roz wali gaadi</b>${btn('List dikhao','regs')}${regs?inp('rq','Aakhri 4 number likho',val('rq'))+`<div id="rlist">${regList(val('rq'))}</div>`:''}</div>`;
+}
+async function again(plate){
+  const x=regs?.find(v=>v.plateNumber===plate);
+  if(!x||!cfg||sessions.some(v=>v.plateNumber===plate&&v.parkingStatus==='checked_in'))return render();
+  const ss=F.doc(col('parkingSessions')),b=F.writeBatch(db),uid=x.driverUid||null,phone=validPhoneStr(x.phone||'');
+  b.set(ss,{plateNumber:plate,driverUid:uid,driverName:x.driverName,phone,entryStatus:'approved',parkingStatus:'checked_in',amountPaid:0,checkInTime:staffTime(),dailyRate:cfg.dailyRate});
+  b.set(ref('activeSessions',plate),{sessionId:ss.id,driverUid:uid});
+  const q=$('rq');if(q)q.value='';
+  const c=b.commit();tell(c,ss.id,plate,x.driverName,tenDigits(phone));
+  await run(c);
+}
+
+// Day summary, noon to noon, shared on WhatsApp (uses verifiedAt for accurate cash/UPI totals).
+async function loadDay(){
+  try{
+    const from=nightStart(night());
+    const [a,paid]=await Promise.all([
+      F.getDocs(F.query(col('parkingSessions'),F.where('checkInTime','>=',from))),
+      getVerifiedPayments(from,null)]);
+    const came=a.docs.filter(d=>d.data().entryStatus!=='rejected').length;
+    const sum=m=>paid.filter(x=>x.method===m).reduce((n,x)=>n+x.amount,0);
+    const owe=sessions.reduce((n,x)=>n+due(x),0);
+    daytext=`AutoPark hisaab ${night()}\nGaadi aayi: ${came}\nCash: ₹${sum('cash')}\nUPI: ₹${sum('upi')}\nKul mila: ₹${sum('cash')+sum('upi')}\nKul baaki (parked samet): ₹${owe}`;
+    say('');render();
+  }catch(e){say(e.message)}
+}
+function dayCard(){
+  return `<div class="c"><b>Din ka hisaab</b>${btn('Hisaab banao','day')}${daytext?`<div style="white-space:pre-line">${esc(daytext)}</div><a target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(daytext)}">${btn('WhatsApp par bhejo','none','','go')}</a>`:''}</div>`;
+}
+document.addEventListener('input',e=>{if(e.target.id==='rq')$('rlist').innerHTML=regList(e.target.value)});
+
+// Night count. A night runs from 12 noon to the next 12 noon (IST).
+const night=(t=Date.now())=>new Date(t+198e5-432e5).toISOString().slice(0,10);
+const parked=()=>sessions.filter(s=>s.parkingStatus==='checked_in'&&s.entryStatus!=='rejected');
+const pend=s=>s.entryStatus==='pending_approval';
+const seen=s=>!pend(s)&&(s.seenDate===night()||night(ms(s.checkInTime))===night());
+function ginList(q){
+  const t=norm(q),all=parked(),left=all.filter(s=>!seen(s)).sort((a,b)=>pend(b)-pend(a)||a.plateNumber.localeCompare(b.plateNumber));
+  const rows=t?all.filter(s=>norm(s.plateNumber).includes(t)):left;
+  return (rows.slice(0,30).map(s=>`<div class="c"><span class="plate">${esc(s.plateNumber)}</span><div>${esc(s.driverName)} ${pend(s)?'⏳ Approve baaki':'✔ Approved'}</div>${seen(s)?'<b>✅ Mil gayi</b>':btn(pend(s)?'✅ Mili, approve karo':'✅ Mili','mili',s.id,'go')}</div>`).join('')||`<div>${t?'Is number ki parked gaadi nahi hai.':'Sab gaadi mil gayi ✅'}</div>`)+(rows.length>30?`<div>Aur ${rows.length-30} gaadi. Number likh kar dhundo.</div>`:'');
+}
+function ginCard(){
+  const all=parked(),left=all.filter(s=>!seen(s));
+  const list=`Raat ${night()} ki baaki gaadi (${left.length}):\n`+left.map(s=>s.plateNumber+(pend(s)?' (approve baaki)':'')).join('\n');
+  return `<details class="c" ontoggle="window.ginOpen=this.open" ${window.ginOpen?'open':''}><summary>🌙 Raat ki ginti: ${all.length-left.length}/${all.length} mili, ${left.length} baaki</summary><div>Approve baaki: ${all.filter(pend).length}</div>${inp('nq','Aakhri 4 number likho',val('nq'))}<div id="nlist">${ginList(val('nq'))}</div>${left.length?`<a target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(list)}">${btn('Baaki list WhatsApp par bhejo','none')}</a>`:''}</details>`;
+}
+function mili(id){
+  const x=find(id);if(!x)return;
+  const q=$('nq');if(q)q.value='';
+  run(F.updateDoc(ref('parkingSessions',id),{seenDate:night(),...(pend(x)?{entryStatus:'approved'}:{})}));
+  render();
+}
+document.addEventListener('input',e=>{if(e.target.id==='nq')$('nlist').innerHTML=ginList(e.target.value)});
+
+let hand=null;
+// Shift handover (admin): money each person verified on the selected date, and cash handed over.
+async function loadHand(){
+  try{
+    const day=val('hdate')||handDate||todayIST();handDate=day;
+    const from=dayStart(day),to=new Date(+from+864e5);
+    const [paid,h,u]=await Promise.all([
+      getVerifiedPayments(from,to),
+      F.getDocs(F.query(col('handovers'),F.where('date','==',day))),
+      F.getDocs(F.query(col('users'),F.where('role','in',['staff','admin'])))]);
+    const got=new Map(h.docs.map(d=>[d.data().staffUid,d.data().amount]));
+    const ids=new Set([...paid.map(x=>x.verifiedBy),...got.keys()]);
+    hand=[...ids].map(id=>{
+      const sum=m=>paid.filter(x=>x.verifiedBy===id&&x.method===m).reduce((n,x)=>n+x.amount,0);
+      return {id,day,name:u.docs.find(d=>d.id===id)?.data().name||'Purana staff',cash:sum('cash'),upi:sum('upi'),given:got.get(id)};
+    });
+    say('');render();
+  }catch(e){say(e.message)}
+}
+async function saveHand(id){
+  const t=hand?.find(x=>x.id===id);if(!t)return;
+  const v=val('h'+id).trim(),amount=Number(v);
+  if(!v||!(amount>=0))return say('Jama kiya cash likho.');
+  await run(F.setDoc(ref('handovers',t.day+'_'+id),{staffUid:id,date:t.day,amount,by:user.uid,createdAt:F.serverTimestamp()}));
+  await loadHand();
+}
+function handCard(){
+  const d=val('hdate')||handDate||todayIST();
+  return `<div class="c"><b>Shift handover</b><input type="date" id="hdate" value="${esc(d)}">${btn('Hisaab dikhao','hand')}${hand?`<div>Date: ${esc(hand[0]?.day||d)}</div>`+(hand.map(t=>{const diff=t.given===undefined?null:t.cash-t.given;return `<div class="c"><b>${esc(t.name)}</b><div>Cash ₹${t.cash}, UPI ₹${t.upi}</div><div>${diff===null?'Cash abhi jama nahi':diff===0?'✅ Cash poora jama':diff>0?'⚠️ ₹'+diff+' kam':'₹'+(-diff)+' zyada'}</div>${inp('h'+t.id,'Jama kiya cash ₹',t.given??'','number')}${btn('Save','hsave',t.id,'go')}</div>`}).join('')||'<div>Is date par koi payment nahi.</div>'):''}</div>`;
+}
+
+// Payments use auto-ID docs; UPI payments lock their 12-digit UTR in utrClaims so rejected UTRs can be freed cleanly.
+function pay(id,method,utr){
+  const s=find(id);if(!s)return;
+  const amount=due(s);if(!(amount>0))return say('Is gaadi par kuch baaki nahi hai.');
+  const pRef=F.doc(col('payments')),b=F.writeBatch(db);
+  if(method==='upi'){
+    b.set(pRef,{sessionId:id,driverUid:user.uid,amount,method,utr,status:'pending',createdAt:F.serverTimestamp()});
+    b.set(ref('utrClaims',utr),{paymentId:pRef.id,driverUid:user.uid,createdAt:F.serverTimestamp()});
+  }else{
+    b.set(pRef,{sessionId:id,driverUid:user.uid,amount,method,status:'pending',createdAt:F.serverTimestamp()});
+  }
+  return run(b.commit(),method==='upi'?'Yeh UTR pehle se use ho chuka hai ya permission nahi mili. Sahi 12-digit UTR check karo.':'');
+}
+
+function close(id,extra,warn){
+  const s=find(id);if(!s)return;
+  if(warn&&!confirm(warn+'. Continue?'))return;
+  const b=F.writeBatch(db);
+  b.update(ref('parkingSessions',id),{...extra,parkingStatus:'checked_out',checkOutTime:s.checkoutRequestedAt||F.serverTimestamp()});
+  b.delete(ref('activeSessions',s.plateNumber));
+  return run(b.commit());
+}
+
+// Per-button double-tap guard (releases quickly when offline so app never freezes).
+const busy=new Set();
+const lockActs=new Set(['in','again','take','takeall','verify','decline','approve','reject','out','askout','noout','upi','cash','mili','hsave','linkcar','mkstaff','unstaff','allow','settings','signup','signin','cleanup']);
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-a]');if(!b||!actions[b.dataset.a])return;
+  const a=b.dataset.a,id=b.dataset.id,key=a+':'+id;
+  if(lockActs.has(a)){
+    if(busy.has(key))return;
+    busy.add(key);b.disabled=true;
+  }
+  try{
+    const res=actions[a](id);
+    if(res?.then){
+      if(!navigator.onLine)await Promise.race([res,new Promise(r=>setTimeout(r,1500))]);
+      else await res;
+    }
+  }catch(err){say(err.message)}
+  finally{
+    if(lockActs.has(a)){busy.delete(key);if(b.isConnected)b.disabled=false}
+  }
+});
+</script>
+<script>
+(()=>{
+const D={
+"Sign in":{"en":"Sign in","hi":"साइन इन","hg":"Sign in karo","ur":"سائن اِن","mr":"साइन इन","gu":"સાઇન ઇન","bn":"সাইন ইন","pa":"ਸਾਈਨ ਇਨ","ta":"உள்நுழை","te":"సైన్ ఇన్"},
+"Create account":{"en":"Create account","hi":"नया अकाउंट बनाएँ","hg":"Naya account banao","ur":"نیا اکاؤنٹ بنائیں","mr":"नवीन खाते उघडा","gu":"નવું ખાતું બનાવો","bn":"নতুন অ্যাকাউন্ট খুলুন","pa":"ਨਵਾਂ ਖਾਤਾ ਬਣਾਓ","ta":"புதிய கணக்கு","te":"కొత్త ఖాతా"},
+"Password bhool gaye?":{"en":"Forgot password?","hi":"पासवर्ड भूल गए?","hg":"Password bhool gaye?","ur":"پاس ورڈ بھول گئے؟","mr":"पासवर्ड विसरलात?","gu":"પાસવર્ડ ભૂલી ગયા?","bn":"পাসওয়ার্ড ভুলে গেছেন?","pa":"ਪਾਸਵਰਡ ਭੁੱਲ ਗਏ?","ta":"கடவுச்சொல் மறந்ததா?","te":"పాస్‌వర్డ్ మర్చిపోయారా?"},
+"Pehli baar? Sab bharo aur":{"en":"First time? Fill everything and tap","hi":"पहली बार? सब भरें और दबाएँ"},
+"dabao. Account hai? Sirf email, password aur":{"en":". Have an account? Just email, password and","hi":". अकाउंट है? सिर्फ़ ईमेल, पासवर्ड और"},
+"Name (new account)":{"en":"Name (new account)","hi":"नाम (नया अकाउंट)","hg":"Naam (naya account)","ur":"نام (نیا اکاؤنٹ)","mr":"नाव (नवीन खाते)","gu":"નામ (નવું ખાતું)","bn":"নাম (নতুন অ্যাকাউন্ট)","pa":"ਨਾਮ (ਨਵਾਂ ਖਾਤਾ)","ta":"பெயர் (புதிய கணக்கு)","te":"పేరు (కొత్త ఖాతా)"},
+"Phone (new account)":{"en":"Phone (new account)","hi":"फ़ोन (नया अकाउंट)","hg":"Phone (naya account)","ur":"فون (نیا اکاؤنٹ)","mr":"फोन (नवीन खाते)","gu":"ફોન (નવું ખાતું)","bn":"ফোন (নতুন অ্যাকাউন্ট)","pa":"ਫ਼ੋਨ (ਨਵਾਂ ਖਾਤਾ)","ta":"தொலைபேசி (புதிய கணக்கு)","te":"ఫోన్ (కొత్త ఖాతా)"},
+"Email":{"en":"Email","hi":"ईमेल","hg":"Email","ur":"ای میل","mr":"ईमेल","gu":"ઈમેલ","bn":"ইমেল","pa":"ਈਮੇਲ","ta":"மின்னஞ்சல்","te":"ఇమెయిల్"},
+"Password (6+ characters)":{"en":"Password (6+ characters)","hi":"पासवर्ड (6+ अक्षर)","hg":"Password (6+ akshar)","ur":"پاس ورڈ (6+ حروف)","mr":"पासवर्ड (6+ अक्षरे)","gu":"પાસવર્ડ (6+ અક્ષર)","bn":"পাসওয়ার্ড (6+ অক্ষর)","pa":"ਪਾਸਵਰਡ (6+ ਅੱਖਰ)","ta":"கடவுச்சொல் (6+ எழுத்துகள்)","te":"పాస్‌వర్డ్ (6+ అక్షరాలు)"},
+"Sign out":{"en":"Sign out","hi":"साइन आउट","hg":"Sign out karo","ur":"سائن آؤٹ","mr":"साइन आउट","gu":"સાઇન આઉટ","bn":"সাইন আউট","pa":"ਸਾਈਨ ਆਊਟ","ta":"வெளியேறு","te":"సైన్ అవుట్"},
+"Account khul raha hai…":{"en":"Opening your account…","hi":"अकाउंट खुल रहा है…","hg":"Account khul raha hai…","ur":"اکاؤنٹ کھل رہا ہے…","mr":"खाते उघडत आहे…","gu":"ખાતું ખૂલી રહ્યું છે…","bn":"অ্যাকাউন্ট খুলছে…","pa":"ਖਾਤਾ ਖੁੱਲ੍ਹ ਰਿਹਾ ਹੈ…","ta":"கணக்கு திறக்கிறது…","te":"ఖాతా తెరుచుకుంటోంది…"},
+"Signing in… internet slow ho toh thoda ruko.":{"en":"Signing in… please wait if the internet is slow.","hi":"साइन इन हो रहा है… इंटरनेट धीमा हो तो थोड़ा रुकें।"},
+"Number plate":{"en":"Number plate","hi":"गाड़ी नंबर","hg":"Gaadi number","ur":"گاڑی نمبر","mr":"गाडी क्रमांक","gu":"ગાડી નંબર","bn":"গাড়ির নম্বর","pa":"ਗੱਡੀ ਨੰਬਰ","ta":"வண்டி எண்","te":"బండి నంబర్"},
+"Driver name":{"en":"Driver name","hi":"ड्राइवर का नाम","hg":"Driver ka naam","ur":"ڈرائیور کا نام","mr":"चालकाचे नाव","gu":"ડ્રાઇવરનું નામ","bn":"চালকের নাম","pa":"ਡਰਾਈਵਰ ਦਾ ਨਾਮ","ta":"ஓட்டுநர் பெயர்","te":"డ్రైవర్ పేరు"},
+"Phone":{"en":"Phone","hi":"फ़ोन","hg":"Phone","ur":"فون","mr":"फोन","gu":"ફોન","bn":"ফোন","pa":"ਫ਼ੋਨ","ta":"தொலைபேசி","te":"ఫోన్"},
+"Check in":{"en":"Check in","hi":"गाड़ी अंदर करें","hg":"Gaadi andar karo","ur":"گاڑی اندر کریں","mr":"गाडी आत घ्या","gu":"ગાડી અંદર કરો","bn":"গাড়ি ভেতরে নিন","pa":"ਗੱਡੀ ਅੰਦਰ ਕਰੋ","ta":"வண்டி உள்ளே","te":"బండి లోపలికి"},
+"Check out":{"en":"Check out","hi":"गाड़ी बाहर करें","hg":"Gaadi bahar karo","ur":"گاڑی باہر کریں","mr":"गाडी बाहेर काढा","gu":"ગાડી બહાર કરો","bn":"গাড়ি বের করুন","pa":"ਗੱਡੀ ਬਾਹਰ ਕਰੋ","ta":"வண்டி வெளியே","te":"బండి బయటికి"},
+"Request check-out":{"en":"Request check-out","hi":"बाहर जाने की अनुमति माँगें","hg":"Bahar jaane ki request bhejo"},
+"Approve entry":{"en":"Approve entry","hi":"एंट्री मंज़ूर करें","hg":"Entry approve karo","ur":"انٹری منظور کریں","mr":"एंट्री मंजूर करा","gu":"એન્ટ્રી મંજૂર કરો","bn":"এন্ট্রি অনুমোদন করুন","pa":"ਐਂਟਰੀ ਮਨਜ਼ੂਰ ਕਰੋ","ta":"நுழைவை ஒப்புக்கொள்","te":"ఎంట్రీ ఆమోదించు"},
+"Reject, not present":{"en":"Reject, not present","hi":"रद्द करें, गाड़ी नहीं है","hg":"Reject karo, gaadi nahi hai"},
+"Approve check-out":{"en":"Approve check-out","hi":"चेक-आउट मंज़ूर करें","hg":"Check-out approve karo"},
+"Decline check-out":{"en":"Decline check-out","hi":"चेक-आउट नामंज़ूर करें","hg":"Check-out mana karo"},
+"Verify payment":{"en":"Verify payment","hi":"पेमेंट जाँच लिया","hg":"Payment verify karo","ur":"ادائیگی کی تصدیق کریں","mr":"पेमेंट तपासले","gu":"પેમેન્ટ ચકાસો","bn":"পেমেন্ট যাচাই করুন","pa":"ਪੇਮੈਂਟ ਜਾਂਚੋ","ta":"பணத்தைச் சரிபார்","te":"చెల్లింపు ధృవీకరించు"},
+"Decline payment":{"en":"Decline payment","hi":"पेमेंट नामंज़ूर करें","hg":"Payment mana karo"},
+"Submit UPI payment":{"en":"Submit UPI payment","hi":"UPI पेमेंट भेजें","hg":"UPI payment bhejo"},
+"I gave cash to staff":{"en":"I gave cash to staff","hi":"मैंने स्टाफ़ को कैश दिया","hg":"Maine staff ko cash diya"},
+"Abhi pay karo, ya baad me.":{"en":"Pay now or later.","hi":"अभी पैसे दें, या बाद में।","hg":"Abhi pay karo, ya baad me."},
+"Nothing due":{"en":"Nothing due","hi":"कुछ बकाया नहीं","hg":"Kuch baaki nahi","ur":"کوئی بقایا نہیں","mr":"काहीही बाकी नाही","gu":"કંઈ બાકી નથી","bn":"কোনো বকেয়া নেই","pa":"ਕੁਝ ਬਕਾਇਆ ਨਹੀਂ","ta":"நிலுவை இல்லை","te":"బకాయి లేదు"},
+"WhatsApp reminder":{"en":"WhatsApp reminder","hi":"WhatsApp याद दिलाएँ","hg":"WhatsApp reminder"},
+"SMS reminder":{"en":"SMS reminder","hi":"SMS याद दिलाएँ","hg":"SMS reminder"},
+"Call driver":{"en":"Call driver","hi":"ड्राइवर को कॉल करें","hg":"Driver ko call karo","ur":"ڈرائیور کو کال کریں","mr":"चालकाला कॉल करा","gu":"ડ્રાઇવરને કૉલ કરો","bn":"চালককে কল করুন","pa":"ਡਰਾਈਵਰ ਨੂੰ ਕਾਲ ਕਰੋ","ta":"ஓட்டுநரை அழை","te":"డ్రైవర్‌కు కాల్ చేయి"},
+"No parking records.":{"en":"No parking records.","hi":"कोई पार्किंग रिकॉर्ड नहीं।","hg":"Koi parking record nahi."},
+"📷 Scan plate":{"en":"📷 Scan plate","hi":"📷 नंबर स्कैन करें","hg":"📷 Number scan karo"},
+"🎥 Live scan":{"en":"🎥 Live scan","hi":"🎥 लाइव स्कैन","hg":"🎥 Live scan"},
+"Reports":{"en":"Reports","hi":"रिपोर्ट","hg":"Report","ur":"رپورٹ","mr":"अहवाल","gu":"રિપોર્ટ","bn":"রিপোর্ট","pa":"ਰਿਪੋਰਟ","ta":"அறிக்கைகள்","te":"నివేదికలు"},
+"Settings":{"en":"Settings","hi":"सेटिंग","hg":"Settings","ur":"سیٹنگز","mr":"सेटिंग्ज","gu":"સેटिंग્સ","bn":"সেটিংস","pa":"ਸੈਟਿੰਗਾਂ","ta":"அமைப்புகள்","te":"సెట్టింగులు"},
+"Save settings":{"en":"Save settings","hi":"सेटिंग सेव करें","hg":"Settings save karo"},
+"Download CSV":{"en":"Download CSV","hi":"CSV डाउनलोड करें","hg":"CSV download karo"},
+"Email summary":{"en":"Email summary","hi":"ईमेल सारांश भेजें","hg":"Email par bhejo"},
+"Show selected dates":{"en":"Show selected dates","hi":"चुनी तारीख़ें देखें","hg":"Selected dates dikhao"},
+"Today":{"en":"Today","hi":"आज","hg":"Aaj"},
+"Last 7 days":{"en":"Last 7 days","hi":"पिछले 7 दिन","hg":"Pichle 7 din"},
+"Last 30 days":{"en":"Last 30 days","hi":"पिछले 30 दिन","hg":"Pichle 30 din"},
+"This month":{"en":"This month","hi":"इस महीने","hg":"Is mahine"},
+"Last month":{"en":"Last month","hi":"पिछले महीने","hg":"Pichle mahine"},
+"👥 Manage staff":{"en":"👥 Manage staff","hi":"👥 स्टाफ़ संभालें","hg":"👥 Staff manage karo"},
+"🕘 Full history":{"en":"🕘 Full history","hi":"🕘 पूरा इतिहास","hg":"🕘 Poori history"},
+"Saving…":{"en":"Saving…","hi":"सेव हो रहा है…","hg":"Save ho raha hai…","ur":"محفوظ ہو رہا ہے…","mr":"सेव्ह होत आहे…","gu":"સેવ થાય છે…","bn":"সেভ হচ্ছে…","pa":"ਸੇਵ ਹੋ ਰਿਹਾ ਹੈ…","ta":"சேமிக்கிறது…","te":"సేవ్ అవుతోంది…"},
+"Saved.":{"en":"Saved.","hi":"सेव हो गया।","hg":"Save ho gaya.","ur":"محفوظ ہو گیا۔","mr":"सेव्ह झाले.","gu":"સેવ થયું.","bn":"সেভ হয়েছে।","pa":"ਸੇਵ ਹੋ ਗਿਆ।","ta":"சேமிக்கப்பட்டது.","te":"సేవ్ అయింది."},
+"Saving… waiting to sync":{"en":"Saving… waiting to sync","hi":"सेव हो रहा है… इंटरनेट का इंतज़ार","hg":"Save ho raha hai… internet ka intezaar"},
+"Offline save hua — internet aane par sync hoga.":{"en":"Saved offline — will sync when online.","hi":"ऑफ़लाइन सेव हुआ — इंटरनेट आने पर सिंक होगा।"},
+"🚗 Parked":{"en":"🚗 Parked","hi":"🚗 खड़ी गाड़ियाँ","hg":"🚗 Parked"},
+"🛺 Meri rickshaw":{"en":"🛺 My rickshaw","hi":"🛺 मेरा रिक्शा","hg":"🛺 Meri rickshaw"},
+"➕ Check in":{"en":"➕ Check in","hi":"➕ गाड़ी अंदर","hg":"➕ Check in"},
+"📊 Reports":{"en":"📊 Reports","hi":"📊 रिपोर्ट","hg":"📊 Reports"},
+"☰ More":{"en":"☰ More","hi":"☰ और","hg":"☰ More"},
+"📷 Scan karke approve karo":{"en":"📷 Scan and approve","hi":"📷 स्कैन करके मंज़ूर करें"},
+"Roz wali gaadi":{"en":"Regular vehicles","hi":"रोज़ वाली गाड़ियाँ"},
+"List dikhao":{"en":"Show list","hi":"लिस्ट दिखाएँ"},
+"Din ka hisaab":{"en":"Daily summary (noon to noon)","hi":"दिन का हिसाब (दोपहर से दोपहर)"},
+"Hisaab banao":{"en":"Generate summary","hi":"हिसाब बनाएँ"},
+"Hisaab dikhao":{"en":"Show summary","hi":"हिसाब दिखाएँ"},
+"Shift handover":{"en":"Shift handover","hi":"शिफ़्ट हैंडओवर"},
+"WhatsApp par bhejo":{"en":"Share on WhatsApp","hi":"WhatsApp पर भेजें"},
+"WhatsApp bhejo":{"en":"Send WhatsApp","hi":"WhatsApp भेजें"},
+"SMS bhejo":{"en":"Send SMS","hi":"SMS भेजें"},
+"Band karo":{"en":"Close","hi":"बंद करें"},
+"Gaadi ko driver se jodo":{"en":"Link vehicle to driver","hi":"गाड़ी को ड्राइवर से जोड़ें"},
+"Jodo":{"en":"Link","hi":"जोड़ें"},
+"Purane records saaf karo":{"en":"Clean up old records","hi":"पुराने रिकॉर्ड साफ़ करें"},
+"Delete old closed records":{"en":"Delete old closed records","hi":"पुराने बंद रिकॉर्ड हटाएँ"},
+"⚙️ Notification settings":{"en":"⚙️ Notification settings","hi":"⚙️ अलर्ट सेटिंग"},
+"🔔 Turn on alerts":{"en":"🔔 Turn on alerts","hi":"🔔 अलर्ट चालू करें"},
+"Set password":{"en":"Set password","hi":"पासवर्ड सेट करें"},
+"Save":{"en":"Save","hi":"सेव करें"},
+"❓ App kaise chalayein":{"en":"❓ How to use the app","hi":"❓ ऐप कैसे चलाएँ"},
+"1️⃣ Nayi gaadi: neeche ➕ Check in dabao":{"en":"1️⃣ New rickshaw: tap ➕ Check in below","hi":"1️⃣ नई गाड़ी: नीचे ➕ दबाएँ"},
+"2️⃣ Number scan karo ya aakhri 4 number likho":{"en":"2️⃣ Scan the number or type the last 4 digits","hi":"2️⃣ नंबर स्कैन करें या आख़िरी 4 अंक लिखें"},
+"3️⃣ Driver ki entry: Scan karke approve karo":{"en":"3️⃣ Driver’s entry: scan and approve","hi":"3️⃣ ड्राइवर की एंट्री: स्कैन करके मंज़ूर करें"},
+"4️⃣ Gaadi jaaye: Check out dabao":{"en":"4️⃣ Rickshaw leaving: tap Check out","hi":"4️⃣ गाड़ी जाए: Check out दबाएँ"},
+"1️⃣ Gaadi lagayi: neeche ➕ Check in dabao":{"en":"1️⃣ Parked: tap ➕ Check in below","hi":"1️⃣ गाड़ी लगाई: नीचे ➕ दबाएँ"},
+"2️⃣ Staff approve karega":{"en":"2️⃣ Staff will approve","hi":"2️⃣ स्टाफ़ मंज़ूरी देगा"},
+"3️⃣ Gaadi le jaani hai: Request check-out dabao":{"en":"3️⃣ Leaving: tap Request check-out","hi":"3️⃣ गाड़ी ले जानी है: बाहर जाने की अनुमति माँगें"},
+"4️⃣ Paisa dena hai: UPI ya cash ka button dabao":{"en":"4️⃣ To pay: tap the UPI or cash button","hi":"4️⃣ पैसा देना है: UPI या कैश का बटन दबाएँ"}
+};
+const dyn=[
+  [/^Take cash (₹[\d.,]+)$/,{hi:'कैश लें $1',hg:'Cash lo $1'}],
+  [/^Verify payment (₹[\d.,]+)$/,{hi:'पेमेंट जाँचें $1',hg:'Payment verify karo $1'}],
+  [/^WhatsApp total reminder (₹[\d.,]+)$/,{hi:'WhatsApp कुल रिमाइंडर $1',hg:'WhatsApp total reminder $1'}],
+  [/^Pay (₹[\d.,]+) in UPI app$/,{hi:'UPI ऐप से $1 दें',hg:'UPI app se $1 bhejo'}]
+];
+let L='';try{L=localStorage.getItem('lang')||''}catch(e){}
+const s=document.createElement('select');s.setAttribute('aria-label','Language');
+s.innerHTML='<option value="">Language / भाषा</option><option value="en">English</option><option value="hi">हिंदी</option><option value="hg">Hinglish</option><option value="ur">اردو</option><option value="mr">मराठी</option><option value="gu">ગુજરાતી</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option>';
+s.value=L;s.onchange=()=>{try{localStorage.setItem('lang',s.value)}catch(e){}location.reload()};
+document.querySelector('h1').after(s);
+if(!L)return;if(L==='ur')document.body.dir='rtl';
+const tr=v=>{
+  const k=v.trim();
+  if(Object.hasOwn(D,k)&&D[k][L]&&D[k][L]!==k)return v.replace(k,()=>D[k][L]);
+  for(const [re,map] of dyn)if(map[L]&&re.test(k))return v.replace(k,k.replace(re,map[L]));
+  return v;
+};
+const walk=n=>{if(n.nodeType===3){const t=tr(n.data);if(t!==n.data)n.data=t}else if(n.nodeType===1){if(n.placeholder)n.placeholder=tr(n.placeholder);n.childNodes.forEach(walk)}};
+walk(document.body);
+new MutationObserver(m=>m.forEach(x=>x.addedNodes.forEach(walk))).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
+</body>
+</html>
