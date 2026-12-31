@@ -143,7 +143,7 @@ function startMic(targetId,mode){
     const txt=e.results[0]?.[0]?.transcript||'';
     const el=$(targetId);if(!el)return;
     if(mode==='plate'){el.value=norm(txt);suggest(el.value)}
-    else if(mode==='search'){el.value=txt.trim();limit=50;$('list').innerHTML=listHtml(el.value)}
+    else if(mode==='search'){el.value=txt.trim();limit=50;if($('list'))$('list').innerHTML=listHtml(el.value)}
     else if(mode==='phone'){el.value=txt.replace(/\D/g,'')}
     else el.value=txt.trim();
     say('Likha: '+el.value);
@@ -162,8 +162,8 @@ async function run(p,permMsg){
 
 // Billing stays midnight-to-midnight IST (do not silently alter billing math).
 const ist=ms=>Math.floor((ms+19800000)/864e5);
-const ms=t=>t?t.toMillis():Date.now();
-const due=s=>s.entryStatus==='rejected'?0:Math.max(0,Math.max(1,ist(ms(s.checkOutTime||s.checkoutRequestedAt))-ist(ms(s.checkInTime)))*s.dailyRate-s.amountPaid);
+const ms=t=>t?.toMillis?t.toMillis():t instanceof Date?+t:typeof t==='number'?t:Date.now();
+const due=s=>s.entryStatus==='rejected'?0:Math.max(0,Math.max(1,ist(ms(s.checkOutTime||s.checkoutRequestedAt))-ist(ms(s.checkInTime)))*(Number(s.dailyRate)||0)-(Number(s.amountPaid)||0));
 const waiting=id=>pays.find(p=>p.sessionId===id&&p.status==='pending');
 const staff=()=>me.role==='staff'||me.role==='admin';
 const full=()=>me.role==='admin'||(me.role==='staff'&&me.canHistory===true);
@@ -184,7 +184,8 @@ const pwField=(id,ph,v='')=>`<div class="pwbox"><input id="${id}" type="${showPw
 const prefs={entry:1,exit:1,payment:1,role:1,sound:1,vibrate:1,speak:0};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('prefs')))}catch(e){}
 const labels={entry:'🚗 Gaadi aane ka alert',exit:'🚪 Gaadi jaane ka alert',payment:'💰 Payment alert',role:'👤 Role badalne ka alert',sound:'🔔 Beep awaaz',vibrate:'📳 Vibrate',speak:'🔊 Bol kar bataye'};
-let panel=0,limit=50,summary='',audio,handDate='';
+let panel=0,limit=50,summary='',audio,handDate='',approveTimer=null,reader,liveStop;
+const busy=new Set();
 function syncSpeakBtn(){const b=$('spkbtn');if(!b)return;b.hidden=!canSpeak();b.textContent=prefs.speak?'🔊':'🔇';b.classList.toggle('go',!!prefs.speak);b.classList.toggle('soft',!prefs.speak)}
 $('spkbtn')?.addEventListener('click',()=>{prefs.speak=prefs.speak?0:1;try{localStorage.setItem('prefs',JSON.stringify(prefs))}catch(e){}syncSpeakBtn();if(prefs.speak)speak('Bolkar batana chalu ho gaya',true);else say('Awaaz band.')});
 syncSpeakBtn();
@@ -215,7 +216,10 @@ function renderAuth(){
 }
 
 A.onAuthStateChanged(auth,async u=>{
-  [...subs,...dataSubs].forEach(f=>f());subs=[];dataSubs=[];user=u;me=null;hand=note=regs=null;daytext='';summary='';saved=savedFor=undefined;own={};filterMode='all';openUtr.clear();say('');
+  [...subs,...dataSubs].forEach(f=>f());subs=[];dataSubs=[];
+  user=u;me=null;sessions=[];pays=[];team=null;hand=note=regs=null;daytext='';summary='';
+  saved=savedFor=undefined;own={};filterMode='all';openUtr.clear();busy.clear();
+  limit=50;panel=0;handDate='';tab='home';clearApproveTimer();liveStop?.();say('');
   if(!u){
     say(notice);notice='';renderAuth();return;
   }
@@ -263,7 +267,11 @@ async function makeProfile(){
 }
 
 // Alerts work while the app is open or recently in the background.
-function beep(){try{audio=audio||new AudioContext();const o=audio.createOscillator();o.connect(audio.destination);o.start();o.stop(audio.currentTime+.2)}catch(e){}}
+function beep(){try{
+  audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+  if(audio.state==='suspended')audio.resume();
+  const o=audio.createOscillator();o.connect(audio.destination);o.start();o.stop(audio.currentTime+.2);
+}catch(e){}}
 async function alertMe(text,type){
   if(!prefs[type])return;
   say('🔔 '+text,true);
@@ -276,8 +284,8 @@ async function alertMe(text,type){
 function watcher(type,message,gone){
   let old;
   return s=>{
-    const now=new Map(s.docs.map(d=>[d.id,d.data()]));
-    if(old)for(const d of s.docs){if(d.metadata.hasPendingWrites)continue;const m=message(d.data(),old.get(d.id));if(m)alertMe(m,type)}
+    const now=new Map(s.docs.map(d=>[d.id,d.data({serverTimestamps:'estimate'})]));
+    if(old)for(const d of s.docs){if(d.metadata.hasPendingWrites)continue;const m=message(now.get(d.id),old.get(d.id));if(m)alertMe(m,type)}
     if(old&&gone&&!s.metadata.fromCache)for(const [id,v] of old)if(!now.has(id))alertMe(gone(v),'exit');
     old=now;
   };
@@ -332,7 +340,7 @@ function takeAll(id){
 function cardSpeech(s,d,p){
   const open=s.parkingStatus==='checked_in';
   const st=s.entryStatus==='rejected'?'entry cancel hai':!open?'bahar ja chuki hai':s.entryStatus==='pending_approval'?'andar hai, approval baaki hai':'andar khadi hai';
-  const pay=p?`, ${p.method} ${p.amount} rupaye check karna baaki hai`:d?`, ${d} rupaye baaki hain`:', sab paisa clear hai';
+  const pay=p?`, ${String(p.method||'').toUpperCase()} ${p.amount} rupaye check karna baaki hai`:d?`, ${d} rupaye baaki hain`:', sab paisa clear hai';
   return `Gaadi ${speakPlate(s.plateNumber)}. ${s.driverName||''}. ${st}${pay}.`;
 }
 
@@ -346,7 +354,7 @@ function card(s){
 
   let h=`<div class="c ${isPend?'hl-pend':d?'hl-due':''}">`;
   h+=`<div class="cardhead"><span class="plate">${esc(s.plateNumber)}</span>${canSpeak()?`<button type="button" class="iconbtn soft" data-a="sayit" data-id="${esc(cardSpeech(s,d,p))}" aria-label="Read aloud">🔊</button>`:''}</div>`;
-  h+=`<div class="badges">${statusBadge}${dueBadge}${p?`<span class="badge b-pay">⏳ ${esc(p.method.toUpperCase())} ₹${esc(p.amount)}</span>`:''}</div>`;
+  h+=`<div class="badges">${statusBadge}${dueBadge}${p?`<span class="badge b-pay">⏳ ${esc(String(p.method||'').toUpperCase())} ₹${esc(p.amount)}</span>`:''}</div>`;
   if(s.driverName||s.phone)h+=`<div class="who">👤 ${esc(s.driverName)}${s.phone?' · '+esc(s.phone):''}</div>`;
   h+=`<div class="meta">🕒 ${timeStr}</div>`;
   if(p&&utr)h+=`<div class="meta">🔢 UTR: <b>${esc(utr)}</b></div>`;
@@ -398,8 +406,8 @@ function helpSteps(){
 
 function render(preserveScroll=true){
   if(!me)return;
-  // Preserve typed text, active focus, cursor position, and scroll position across live updates.
-  const typed=[...document.querySelectorAll('#view input,#view select')].map(i=>[i.id,i.value]);
+  // Preserve user-edited text, active focus, cursor position, and scroll position across live updates.
+  const typed=[...document.querySelectorAll('#view input,#view select')].map(i=>[i.id,i.value,i.defaultValue]);
   const ae=document.activeElement;
   let focusInfo=null;
   if(ae&&ae.id&&$('view').contains(ae)){
@@ -420,7 +428,7 @@ function render(preserveScroll=true){
       const ap=sessions.filter(s=>(s.parkingStatus==='checked_in'&&pend(s))||waiting(s.id)||(s.parkingStatus==='checked_in'&&!!s.checkoutRequestedAt)).length;
       const ow=sessions.reduce((n,s)=>n+due(s),0);
       h+=`<div class="stats">`+
-        `<button type="button" class="stat ${filterMode==='all'?'on':''}" data-a="filt" data-id="all"><b>🚗 ${pk}</b><span>Andar</span></button>`+
+        `<button type="button" class="stat ${filterMode==='all'?'on':''}" data-a="filt" data-id="all"><b>🚗 ${pk}</b><span>Andar hai</span></button>`+
         `<button type="button" class="stat ${filterMode==='pending'?'on':''}" data-a="filt" data-id="pending"><b>⏳ ${ap}</b><span>Check</span></button>`+
         `<button type="button" class="stat ${filterMode==='due'?'on':''}" data-a="filt" data-id="due"><b>₹${ow}</b><span>Baaki</span></button>`+
       `</div>`;
@@ -484,7 +492,9 @@ function render(preserveScroll=true){
     ['more','☰','Aur']
   ];
   $('view').innerHTML=h+'<nav>'+tabs.map(([id,ico,t])=>`<button type="button" class="${tab===id?'go':''}" data-a="tab" data-id="${id}"><span class="ni">${ico}</span><span>${t}</span></button>`).join('')+'</nav>';
-  typed.forEach(([id,v])=>{if($(id)&&(v||id==='q'||id==='hdate'||id==='cleanMonths'))$(id).value=v});
+  // Restore only values the user actually changed, so fresh server defaults still show up.
+  typed.forEach(([id,v,def])=>{const el=$(id);if(el&&(v!==def||id==='q'||id==='hdate'||id==='cleanMonths'))el.value=v});
+  $('view').querySelectorAll('[data-a]').forEach(el=>{if(busy.has(el.dataset.a+':'+el.dataset.id))el.disabled=true});
   if(focusInfo&&$(focusInfo.id)){
     const el=$(focusInfo.id);
     el.focus({preventScroll:true});
@@ -509,7 +519,7 @@ function listHtml(q){
   if(!all.length)return `<div class="c empty"><span class="bigico">🛺</span>${t?'Is naam ya number ki gaadi nahi mili.':filterMode==='pending'?'Koi approval baaki nahi ✅':filterMode==='due'?'Kisi par paisa baaki nahi ✅':'Abhi koi gaadi nahi hai.'}</div>`;
   return all.slice(0,limit).map(card).join('')+(all.length>limit?btn('Aur dikhao ('+(all.length-limit)+')','more','','soft'):'');
 }
-document.addEventListener('input',e=>{if(e.target.id==='q'){limit=50;$('list').innerHTML=listHtml(e.target.value)}});
+document.addEventListener('input',e=>{if(e.target.id==='q'&&$('list')){limit=50;$('list').innerHTML=listHtml(e.target.value)}});
 
 const dayStart=d=>new Date(d+'T00:00:00+05:30');
 const todayIST=()=>new Date(Date.now()+198e5).toISOString().slice(0,10);
@@ -567,7 +577,7 @@ async function csv(){
   say(r.size+' entries download ho gayin ✅');render();
 }
 
-const cutoff=(months=12)=>{const d=new Date();d.setMonth(d.getMonth()-months);return d};
+const cutoff=(months=12)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-months);return d};
 function cleanupCard(){
   const m=val('cleanMonths')||'12';
   return `<div class="c"><b>🧹 Purane records saaf karo</b><div class="hint">Pehle <b>Download CSV</b> se backup le lo. Sirf band aur clear records hatenge.</div><select id="cleanMonths"><option value="12" ${m==='12'?'selected':''}>12 mahine se purane</option><option value="6" ${m==='6'?'selected':''}>6 mahine se purane</option><option value="3" ${m==='3'?'selected':''}>3 mahine se purane</option></select>${btn('🗑️ Purane records hatao','cleanup','','bad sm')}</div>`;
@@ -581,13 +591,17 @@ async function cleanup(){
     say('Purane records saaf ho rahe hain…');
     const cut=cutoff(months);let delS=0,delP=0,more=false;
     for(const [c,f] of [['parkingSessions','checkOutTime'],['payments','createdAt']]){
-      for(let i=0;i<10;i++){
-        const r=await F.getDocs(F.query(col(c),F.where(f,'<',cut),F.limit(400)));
+      let q=F.query(col(c),F.where(f,'<',cut),F.orderBy(f),F.limit(400));
+      for(let i=0;i<25;i++){
+        const r=await F.getDocs(q);
         const old=r.docs.filter(d=>d.data().parkingStatus!=='checked_in'&&!d.data().hasDue&&d.data().status!=='pending');
-        if(!old.length)break;
-        const b=F.writeBatch(db);old.forEach(d=>b.delete(d.ref));await b.commit();
-        if(c==='parkingSessions')delS+=old.length;else delP+=old.length;
-        if(i===9&&r.size===400)more=true;
+        if(old.length){
+          const b=F.writeBatch(db);old.forEach(d=>b.delete(d.ref));await b.commit();
+          if(c==='parkingSessions')delS+=old.length;else delP+=old.length;
+        }
+        if(r.size<400)break;
+        q=F.query(col(c),F.where(f,'<',cut),F.orderBy(f),F.startAfter(r.docs[r.size-1]),F.limit(400));
+        if(i===24)more=true;
       }
     }
     say(`Saaf hua — Parking: ${delS}, Payments: ${delP}.${more?' Aur bache hain, dobara dabao.':''}`);
@@ -612,12 +626,11 @@ async function history(){
   const day=t=>t?new Date(ms(t)).toLocaleDateString('en-IN'):'';
   const rows=past.map(x=>`<div class="c"><span class="plate">${esc(x.plateNumber)}</span><div class="who">${esc(x.driverName)} ${esc(x.phone)}</div><div class="meta">Aayi ${day(x.checkInTime)}${x.checkOutTime?' · Gayi '+day(x.checkOutTime):' · Andar'} · Mila ₹${esc(x.amountPaid)}</div></div>`).join('');
   $('history')?.remove();
-  $('list').insertAdjacentHTML('afterbegin',`<div class="c" id="history"><b>🕘 History: ${past.length} baar · ₹${past.reduce((n,x)=>n+(x.amountPaid||0),0)}</b>${rows}</div>`);
+  $('list')?.insertAdjacentHTML('afterbegin',`<div class="c" id="history"><b>🕘 History: ${past.length} baar · ₹${past.reduce((n,x)=>n+(x.amountPaid||0),0)}</b>${rows}</div>`);
   say(past.length?'':'History nahi mili. Spelling ya number check karo.');
 }
 
 // Scan and approve, then open the camera again for the next rickshaw (cancelled cleanly if app hidden).
-let approveTimer=null;
 function clearApproveTimer(){if(approveTimer){clearTimeout(approveTimer);approveTimer=null}}
 function approvePlate(plate){
   const x=sessions.find(v=>v.plateNumber===plate&&v.parkingStatus==='checked_in');
@@ -633,14 +646,15 @@ function approvePlate(plate){
 let saved,savedFor;
 async function suggest(text){
   document.getElementById('hits')?.remove();
-  const d=norm(text);if(!/^\d{4}$/.test(d))return;
+  const d=norm(text);if(!user||!/^\d{4}$/.test(d))return;
   if(savedFor!==user.uid){
     try{
-      const r=await F.getDocs(staff()?col('vehicles'):F.query(col('vehicles'),F.where('ownerUid','==',user.uid)));
-      saved=new Map(r.docs.map(x=>[x.id,x.data()]));savedFor=user.uid;
+      const uid=user.uid;
+      const r=await F.getDocs(staff()?col('vehicles'):F.query(col('vehicles'),F.where('ownerUid','==',uid)));
+      saved=new Map(r.docs.map(x=>[x.id,x.data()]));savedFor=uid;
     }catch(e){return say('Saved list nahi khuli. Poora number likho.')}
   }
-  if(norm(val('plate'))!==d)return;
+  if(!user||norm(val('plate'))!==d)return;
   const hits=[...saved.keys()].filter(k=>k.endsWith(d));
   if(!hits.length)return say('Ye nayi gaadi hai. Poora number aur naam bharo.');
   if(hits.length===1)return fill(hits[0]);
@@ -649,7 +663,8 @@ async function suggest(text){
   ($('plate').closest('.inrow')||$('plate')).after(box);
 }
 function fill(k){
-  const v=saved.get(k);document.getElementById('hits')?.remove();
+  const v=saved?.get(k);document.getElementById('hits')?.remove();
+  if(!v||!$('plate'))return;
   $('plate').value=k;
   if($('wname'))$('wname').value=v.driverName||'';
   if($('wphone'))$('wphone').value=v.phone||'';
@@ -690,7 +705,7 @@ async function ownPlate(){
 async function lookup(plate){
   if(!sessions.some(x=>x.plateNumber===plate&&x.parkingStatus==='checked_in'))return say('Ye gaadi andar nahi hai. Green button dabao.');
   tab='home';filterMode='all';render(false);
-  $('q').value=plate;limit=50;$('list').innerHTML=listHtml(plate);
+  if($('q'))$('q').value=plate;limit=50;if($('list'))$('list').innerHTML=listHtml(plate);
   if(full())await history();else say('Andar wali gaadi dikh rahi hai.');
 }
 
@@ -708,7 +723,7 @@ async function makeStaff(){
     const d=(await F.getDocs(F.query(col('users'),F.where('phone','==',phone)))).docs.find(x=>x.data().role==='client');
     if(!d)return say('Is number ka account nahi mila. Pehle account banwayein.');
     await F.updateDoc(ref('users',d.id),{role:'staff',canHistory:false});
-    $('sphone').value='';await loadTeam();say(d.data().name+' ab staff hain ✅');
+    if($('sphone'))$('sphone').value='';await loadTeam();say(d.data().name+' ab staff hain ✅');
   }catch(e){say(e.message)}
 }
 async function removeStaff(id){
@@ -740,7 +755,6 @@ const findPlate=t=>{
 
 // Plate-only reader (fast-plate-ocr model, MIT licence) running on the phone.
 // Keep onnxruntime-web@1.27.0 and numThreads=1 for GitHub Pages compatibility (no COOP/COEP headers).
-let reader,liveStop;
 const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.27.0/dist/';
 async function loadReader(){
   if(reader)return;
@@ -771,10 +785,14 @@ async function live(mode){
   box.innerHTML='<p id="lmsg" style="font-size:20px;font-weight:800;text-align:center">Camera khul raha hai…</p><div style="position:relative"><video playsinline muted autoplay style="width:100%;display:block;border-radius:12px"></video><div style="position:absolute;left:15%;top:50%;width:70%;aspect-ratio:2.2/1;transform:translateY(-50%);border:5px solid #ffc400;border-radius:10px"></div></div><div class="grid2" style="margin-top:12px"><button type="button" id="ltorch" class="soft">🔦 Light</button><button type="button" class="bad">❌ Band karo</button></div>';
   document.body.append(box);
   let open=true,stream,torch=false;
-  const stop=liveStop=()=>{open=false;clearApproveTimer();stream?.getTracks().forEach(t=>t.stop());box.remove()};
+  const stop=liveStop=()=>{open=false;clearApproveTimer();stream?.getTracks().forEach(t=>t.stop());if(liveStop===stop)liveStop=null;box.remove()};
   const msg=t=>{const el=box.querySelector('#lmsg');if(el)el.textContent=t};
   box.querySelector('button.bad').onclick=stop;
-  box.querySelector('#ltorch').onclick=async()=>{try{torch=!torch;await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch}]})}catch(e){msg('Is phone me light nahi chali')}};
+  box.querySelector('#ltorch').onclick=async()=>{
+    const track=stream?.getVideoTracks()[0];
+    if(!track)return msg('Camera abhi chalu nahi hua.');
+    try{torch=!torch;await track.applyConstraints({advanced:[{torch}]})}catch(e){torch=!torch;msg('Is phone me light nahi chali')}
+  };
   try{
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920}}});
     if(!open)return stream.getTracks().forEach(t=>t.stop());
@@ -783,6 +801,7 @@ async function live(mode){
     await loadReader();
     const votes={};let turn=0;
     while(open){
+      if(!v.videoWidth||!v.videoHeight){await new Promise(r=>setTimeout(r,100));continue}
       const {plate}=await readPlate(v,v.videoWidth,v.videoHeight,.7,turn++%2?4.2:2.2);
       if(!open)return;
       if(plate){
@@ -825,7 +844,7 @@ function scan(){
 }
 
 async function checkIn(){
-  if(!cfg)return say('Pehle maalik Settings me daily fee save kare.');
+  if(!(cfg?.dailyRate>0))return say('Pehle maalik Settings me daily fee save kare.');
   const plate=norm(val('plate'));
   if(!/^[A-Z0-9]{6,12}$/.test(plate))return say('Poora gaadi number likho.');
   const s=F.doc(col('parkingSessions'));
@@ -861,7 +880,10 @@ const linked=async p=>{
   catch(e){say(e.code==='auth/requires-recent-login'?'Sign out karke dobara login karo, phir try karo.':e.code==='auth/credential-already-in-use'?'Yeh email login kisi aur account se juda hai.':e.message)}
 };
 const actions={
-  authmode:m=>{authMode=m;say('');renderAuth()},
+  authmode:m=>{
+    form={name:val('name')||form.name||'',phone:val('phone')||form.phone||''};
+    authMode=m;say('');renderAuth()
+  },
   togglepw:()=>{
     showPw=!showPw;
     if(!me){const em=val('email'),pw=val('pass'),nm=val('name'),ph=val('phone');renderAuth();if($('email'))$('email').value=em;if($('pass'))$('pass').value=pw;if($('name'))$('name').value=nm;if($('phone'))$('phone').value=ph}
@@ -895,7 +917,11 @@ const actions={
   },
   signout:()=>A.signOut(auth),
   in:checkIn,
-  alerts:async()=>{await Notification.requestPermission();render()},
+  alerts:async()=>{
+    if(!window.Notification)return say('Is browser me alerts support nahi hain.');
+    const p=await Notification.requestPermission();render();
+    if(p!=='granted')say('Alerts band hain. Browser settings me allow karo.');
+  },
   scan,
   live,
   period:k=>report(...period(k,todayIST())),
@@ -929,8 +955,8 @@ const actions={
     const p=pays.find(x=>x.id===id);if(!p)return;
     let x=find(p.sessionId);
     const label=x?x.plateNumber:p.sessionId;
-    const utrInfo=p.utr||(p.method==='cash'?'':p.id);
-    if(!confirm(`${label}: ${p.method.toUpperCase()} ₹${p.amount}${utrInfo?'\nUTR: '+utrInfo:''}\nPayment mil gaya?`))return;
+    const method=String(p.method||'').toUpperCase(), utrInfo=p.utr||(p.method==='cash'?'':p.id);
+    if(!confirm(`${label}: ${method} ₹${p.amount}${utrInfo?'\nUTR: '+utrInfo:''}\nPayment mil gaya?`))return;
     if(!x&&navigator.onLine){
       try{const snap=await F.getDoc(ref('parkingSessions',p.sessionId));if(snap.exists())x={id:snap.id,...snap.data({serverTimestamps:'estimate'})}}catch(e){}
     }
@@ -941,7 +967,7 @@ const actions={
   },
   decline:id=>{
     const p=pays.find(x=>x.id===id);if(!p)return;
-    if(!confirm(`₹${p.amount} (${p.method.toUpperCase()}) payment mana karein?`))return;
+    if(!confirm(`₹${p.amount} (${String(p.method||'').toUpperCase()}) payment mana karein?`))return;
     const b=F.writeBatch(db);
     b.update(ref('payments',id),{status:'rejected',verifiedBy:user.uid,verifiedAt:F.serverTimestamp()});
     if(p.utr)b.delete(ref('utrClaims',p.utr));
@@ -1015,7 +1041,7 @@ async function loadDay(){
 function dayCard(){
   return `<div class="c"><b>☀️ Din ka hisaab</b>${btn('Hisaab banao','day','','soft')}${daytext?`<div class="c warnbox" style="white-space:pre-line">${esc(daytext)}</div><a class="btn ok" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(daytext)}">💬 WhatsApp par bhejo</a>`:''}</div>`;
 }
-document.addEventListener('input',e=>{if(e.target.id==='rq')$('rlist').innerHTML=regList(e.target.value)});
+document.addEventListener('input',e=>{if(e.target.id==='rq'&&$('rlist'))$('rlist').innerHTML=regList(e.target.value)});
 
 // Night count. A night runs from 12 noon to the next 12 noon (IST).
 const night=(t=Date.now())=>new Date(t+198e5-432e5).toISOString().slice(0,10);
@@ -1038,7 +1064,7 @@ function mili(id){
   run(F.updateDoc(ref('parkingSessions',id),{seenDate:night(),...(pend(x)?{entryStatus:'approved'}:{})}));
   render();
 }
-document.addEventListener('input',e=>{if(e.target.id==='nq')$('nlist').innerHTML=ginList(e.target.value)});
+document.addEventListener('input',e=>{if(e.target.id==='nq'&&$('nlist'))$('nlist').innerHTML=ginList(e.target.value)});
 
 let hand=null;
 // Shift handover (admin): money each person verified on the selected date, and cash handed over.
@@ -1094,8 +1120,20 @@ function close(id,extra,warn){
   return run(b.commit());
 }
 
+// Friendly messages for common Firebase auth / permission errors.
+const ERR_MSG={
+  'auth/invalid-credential':'Email ya password galat hai.',
+  'auth/wrong-password':'Password galat hai.',
+  'auth/user-not-found':'Is email ka account nahi hai. Naya account banao.',
+  'auth/email-already-in-use':'Ye email pehle se registered hai. Login karo ya password reset karo.',
+  'auth/weak-password':'Password 6+ akshar ka rakho.',
+  'auth/invalid-email':'Sahi email likho.',
+  'auth/too-many-requests':'Bahut baar try hua. Thoda ruko, phir dobara koshish karo.',
+  'auth/network-request-failed':'Internet connection check karo.',
+  'permission-denied':'Permission nahi mili. Data ya number check karke dobara try karo.'
+};
+
 // Per-button double-tap guard (releases quickly when offline so app never freezes).
-const busy=new Set();
 const lockActs=new Set(['in','again','take','takeall','verify','decline','approve','reject','out','askout','noout','upi','cash','mili','hsave','linkcar','mkstaff','unstaff','allow','settings','signup','signin','cleanup']);
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!actions[b.dataset.a])return;
@@ -1110,7 +1148,7 @@ document.addEventListener('click',async e=>{
       if(!navigator.onLine)await Promise.race([res,new Promise(r=>setTimeout(r,1500))]);
       else await res;
     }
-  }catch(err){say(err.message)}
+  }catch(err){say(ERR_MSG[err.code]||err.message)}
   finally{
     if(lockActs.has(a)){busy.delete(key);if(b.isConnected)b.disabled=false}
   }
@@ -1194,13 +1232,36 @@ const D={
 "Save ho gaya ✅":{"en":"Saved ✅","hi":"सेव हो गया ✅","ur":"محفوظ ہو گیا ✅","mr":"सेव्ह झाले ✅","gu":"સેવ થયું ✅","bn":"সেভ হয়েছে ✅","pa":"ਸੇਵ ਹੋ ਗਿਆ ✅","ta":"சேமிக்கப்பட்டது ✅","te":"సేవ్ అయింది ✅"},
 "Offline save hua — internet aane par sync hoga.":{"en":"Saved offline — will sync later.","hi":"ऑफ़लाइन सेव हुआ — इंटरनेट आने पर सिंक होगा।"},
 "🔍 Aakhri 4 number, naam ya phone":{"en":"🔍 Last 4 digits, name or phone","hi":"🔍 आख़िरी 4 अंक, नाम या फ़ोन"},
-"Driver name":{"en":"Driver name","hi":"ड्राइवर का नाम","ur":"ڈرائیور کا نام","mr":"चालकाचे नाव","gu":"ડ્રાઇવરનું નામ","bn":"চালকের নাম","pa":"ਡਰਾਈਵਰ ਦਾ ਨਾਮ","ta":"ஓட்டுநர் பெயர்","te":"డ్రైవర్ పేరు"}
+"Driver name":{"en":"Driver name","hi":"ड्राइवर का नाम","ur":"ڈرائیور کا نام","mr":"चालकाचे नाव","gu":"ડ્રાઇવરનું નામ","bn":"চালকের নাম","pa":"ਡਰਾਈਵਰ ਦਾ ਨਾਮ","ta":"ஓட்டுநர் பெயர்","te":"డ్రైవర్ పేరు"},
+"Andar hai":{"en":"Parked","hi":"अंदर है"},
+"🚪 Driver bahar jaana chahta hai":{"en":"🚪 Driver wants to exit","hi":"🚪 ड्राइवर बाहर जाना चाहता है"},
+"Band karo":{"en":"Close","hi":"बंद करें"},
+"💬 WA":{"en":"💬 WA","hi":"💬 व्हाट्सएप"},
+"🔑 Login jaankari":{"en":"🔑 Login info","hi":"🔑 लॉगिन जानकारी"},
+"✅ Password set hai":{"en":"✅ Password set","hi":"✅ पासवर्ड सेट है"},
+"Password set karo":{"en":"Set password","hi":"पासवर्ड सेट करें"},
+"📧 Email bhejo":{"en":"📧 Send email","hi":"📧 ईमेल भेजें"},
+"💾 Backup yaad rakho":{"en":"💾 Backup reminder","hi":"💾 बैकअप याद रखें"},
+"30 din se CSV backup nahi liya. Neeche Download CSV dabao.":{"en":"No CSV backup in 30 days. Tap Download CSV below.","hi":"30 दिन से CSV बैकअप नहीं लिया। नीचे Download CSV दबाएँ।"},
+"UPI slip par 12 number ka UTR likho:":{"en":"Enter the 12-digit UTR from your UPI slip:","hi":"UPI स्लिप पर 12 अंकों का UTR लिखें:"},
+"Abhi koi staff nahi.":{"en":"No staff yet.","hi":"अभी कोई स्टाफ़ नहीं।"},
+"Koi gaadi baaki nahi ✅":{"en":"No vehicles left ✅","hi":"कोई गाड़ी बाकी नहीं ✅"},
+"Sab gaadi mil gayi ✅":{"en":"All vehicles counted ✅","hi":"सब गाड़ियाँ मिल गई ✅"},
+"Abhi koi gaadi nahi hai.":{"en":"No vehicles right now.","hi":"अभी कोई गाड़ी नहीं है।"},
+"Koi approval baaki nahi ✅":{"en":"No approvals pending ✅","hi":"कोई मंज़ूरी बाकी नहीं ✅"},
+"Kisi par paisa baaki nahi ✅":{"en":"No dues ✅","hi":"किसी पर पैसा बाकी नहीं ✅"},
+"Is naam ya number ki gaadi nahi mili.":{"en":"No vehicle found for this name or number.","hi":"इस नाम या नंबर की गाड़ी नहीं मिली।"}
 };
 const dyn=[
   [/^💰 (₹[\d.,]+) baaki$/,{en:'💰 $1 due',hi:'💰 $1 बाकी'}],
   [/^💵 Cash mila (₹[\d.,]+)$/,{en:'💵 Cash got $1',hi:'💵 कैश मिला $1'}],
   [/^✅ (₹[\d.,]+) Mila$/,{en:'✅ Got $1',hi:'✅ $1 मिला'}],
-  [/^💳 UPI se (₹[\d.,]+) do$/,{en:'💳 Pay $1 UPI',hi:'💳 UPI से $1 दें'}]
+  [/^💳 UPI se (₹[\d.,]+) do$/,{en:'💳 Pay $1 UPI',hi:'💳 UPI से $1 दें'}],
+  [/^📢 Sabko reminder \((\d+) · ₹([\d.,]+)\)$/,{en:'📢 Remind all ($1 · ₹$2)',hi:'📢 सबको रिमाइंडर ($1 · ₹$2)'}],
+  [/^Aur dikhao \((\d+)\)$/,{en:'Show more ($1)',hi:'और दिखाएँ ($1)'}],
+  [/^💵 (₹[\d.,]+) Cash$/,{en:'💵 $1 Cash',hi:'💵 $1 कैश'}],
+  [/^💳 (₹[\d.,]+) UPI$/,{en:'💳 $1 UPI',hi:'💳 $1 UPI'}],
+  [/^🌙 Raat ki ginti: (.*)$/,{en:'🌙 Night count: $1',hi:'🌙 रात की गिनती: $1'}]
 ];
 let L='';try{L=localStorage.getItem('lang')||''}catch(e){}
 const s=document.createElement('select');s.setAttribute('aria-label','Language');
