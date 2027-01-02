@@ -363,7 +363,7 @@ function card(s){
   if(staff()){
     if(open&&s.entryStatus==='pending_approval')h+=`<div class="grid2">${btn('✅ OK','approve',s.id,'ok')}${btn('❌ Nahi hai','reject',s.id,'bad')}</div>`;
     if(p)h+=`<div class="grid2">${btn('✅ ₹'+p.amount+' Mila','verify',p.id,'ok')}${btn('❌ Nahi mila','decline',p.id,'bad')}</div>`;
-    else if(d)h+=btn('💵 Cash mila ₹'+d,'take',s.id,'ok');
+    else if(d)h+=`<div class="grid2">${btn('💵 Cash mila ₹'+d,'take',s.id+':cash','ok')}${btn('💳 UPI mila ₹'+d,'take',s.id+':upi','go')}</div>`;
     if(open)h+=s.checkoutRequestedAt?`<div class="grid2">${btn('✅ Bahar OK','out',s.id,'ok')}${btn('❌ Roko','noout',s.id,'bad')}</div>`:btn('🚪 Bahar bhejo','out',s.id,'soft');
     const num=tenDigits(s.phone||'');
     if(num){
@@ -943,12 +943,13 @@ const actions={
   upi:id=>{const u=val('utr'+id);if(!/^\d{12}$/.test(u))return say('12 number ka sahi UTR likho.');return pay(id,'upi',u)},
   cash:id=>pay(id,'cash'),
   take:id=>{
-    const s=find(id);if(!s)return;
+    const [sid,m]=String(id).split(':'),method=m==='upi'?'upi':'cash';
+    const s=find(sid);if(!s)return;
     const amount=due(s);if(!(amount>0))return;
-    if(!confirm(s.plateNumber+': ₹'+amount+' cash mil gaya?'))return;
+    if(!confirm(s.plateNumber+': ₹'+amount+' '+(method==='upi'?'UPI':'cash')+' mil gaya?'))return;
     const b=F.writeBatch(db);
-    b.set(F.doc(col('payments')),{sessionId:id,driverUid:s.driverUid??null,amount,method:'cash',status:'verified',verifiedBy:user.uid,createdAt:F.serverTimestamp(),verifiedAt:F.serverTimestamp()});
-    b.update(ref('parkingSessions',id),{amountPaid:F.increment(amount),hasDue:false});
+    b.set(F.doc(col('payments')),{sessionId:sid,driverUid:s.driverUid??null,amount,method,status:'verified',verifiedBy:user.uid,createdAt:F.serverTimestamp(),verifiedAt:F.serverTimestamp()});
+    b.update(ref('parkingSessions',sid),{amountPaid:F.increment(amount),hasDue:false});
     return run(b.commit());
   },
   verify:async id=>{
@@ -1137,7 +1138,7 @@ const ERR_MSG={
 const lockActs=new Set(['in','again','take','takeall','verify','decline','approve','reject','out','askout','noout','upi','cash','mili','hsave','linkcar','mkstaff','unstaff','allow','settings','signup','signin','cleanup']);
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||!actions[b.dataset.a])return;
-  const a=b.dataset.a,id=b.dataset.id,key=a+':'+id;
+  const a=b.dataset.a,id=b.dataset.id,key=a+':'+(a==='take'?String(id).split(':')[0]:id);
   if(lockActs.has(a)){
     if(busy.has(key))return;
     busy.add(key);b.disabled=true;
@@ -1255,6 +1256,7 @@ const D={
 const dyn=[
   [/^💰 (₹[\d.,]+) baaki$/,{en:'💰 $1 due',hi:'💰 $1 बाकी'}],
   [/^💵 Cash mila (₹[\d.,]+)$/,{en:'💵 Cash got $1',hi:'💵 कैश मिला $1'}],
+  [/^💳 UPI mila (₹[\d.,]+)$/,{en:'💳 UPI got $1',hi:'💳 UPI मिला $1'}],
   [/^✅ (₹[\d.,]+) Mila$/,{en:'✅ Got $1',hi:'✅ $1 मिला'}],
   [/^💳 UPI se (₹[\d.,]+) do$/,{en:'💳 Pay $1 UPI',hi:'💳 UPI से $1 दें'}],
   [/^📢 Sabko reminder \((\d+) · ₹([\d.,]+)\)$/,{en:'📢 Remind all ($1 · ₹$2)',hi:'📢 सबको रिमाइंडर ($1 · ₹$2)'}],
