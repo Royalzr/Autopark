@@ -127,12 +127,29 @@ const VOICE_LANG={en:'en-IN',hi:'hi-IN',hg:'hi-IN',ur:'ur-PK',mr:'mr-IN',gu:'gu-
 const getLang=()=>{try{return localStorage.getItem('lang')||'hg'}catch(e){return 'hg'}};
 const canSpeak=()=>typeof window.speechSynthesis!=='undefined'&&typeof SpeechSynthesisUtterance!=='undefined';
 const speakPlate=p=>String(p||'').split('').join(' ');
+function pickVoice(code){
+  try{
+    const vs=window.speechSynthesis.getVoices(), p=code.slice(0,2).toLowerCase();
+    return vs.find(v=>v.lang.replace('_','-').toLowerCase()===code.toLowerCase())
+      ||vs.find(v=>v.lang.toLowerCase().startsWith(p+'-'))
+      ||vs.find(v=>v.lang.toLowerCase().startsWith(p))
+      ||null;
+  }catch(e){return null}
+}
+// Keep \p{M} (Indian script vowel signs/matras) so Hindi/Marathi/etc. are pronounced properly.
+function cleanSpeech(text,lang){
+  const rs=lang==='en'?' rupees ':lang==='hi'?' रुपये ':' rupaye ';
+  return String(text??'').replace(/₹/g,rs).replace(/[^\p{L}\p{M}\p{N}\s.,।?!-]/gu,' ').replace(/\s+/g,' ').trim();
+}
+if(canSpeak()){try{window.speechSynthesis.getVoices()}catch(e){}}
 function speak(text,force=false){
   if(!canSpeak()||(!force&&!prefs.speak))return;
   try{
+    const lang=getLang(), code=VOICE_LANG[lang]||'hi-IN', clean=cleanSpeech(text,lang);
+    if(!clean)return;
     window.speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(String(text).replace(/[₹]/g,' rupaye ').replace(/[^\p{L}\p{N}\s.,-]/gu,' '));
-    u.lang=VOICE_LANG[getLang()]||'hi-IN';u.rate=.92;
+    const u=new SpeechSynthesisUtterance(clean);
+    u.lang=code;const v=pickVoice(code);if(v)u.voice=v;u.rate=.88;
     window.speechSynthesis.speak(u);
   }catch(e){}
 }
@@ -1220,23 +1237,81 @@ const D={
 "Aur":{"en":"More","hi":"और","hg":"Aur"},
 "Check":{"en":"Pending","hi":"बाकी काम","hg":"Check"},
 "Baaki":{"en":"Due","hi":"बकाया","hg":"Baaki"},
+"Driver":{"en":"Driver","hi":"ड्राइवर"},
+"Staff":{"en":"Staff","hi":"स्टाफ़"},
+"Maalik":{"en":"Owner (Admin)","hi":"मालिक"},
+"OK":{"en":"OK","hi":"ठीक है"},
+"Cash":{"en":"Cash","hi":"कैश"},
+"UPI":{"en":"UPI","hi":"UPI"},
 "🔑 Account hai":{"en":"🔑 Login","hi":"🔑 अकाउंट है","hg":"🔑 Account hai"},
 "🆕 Naya account":{"en":"🆕 New account","hi":"🆕 नया अकाउंट","hg":"🆕 Naya account"},
 "➡️ Login karo":{"en":"➡️ Login","hi":"➡️ लॉगिन करें","hg":"➡️ Login karo"},
 "✅ Naya account banao":{"en":"✅ Create account","hi":"✅ नया अकाउंट बनाएँ","hg":"✅ Naya account banao"},
 "❓ Password bhool gaye?":{"en":"❓ Forgot password?","hi":"❓ पासवर्ड भूल गए?","hg":"❓ Password bhool gaye?"},
+"❓ Guide":{"en":"❓ Guide","hi":"❓ गाइड"},
+"❓ Guide dekho (sab step)":{"en":"❓ Open full guide","hi":"❓ पूरी गाइड देखें"},
 "👤 Aapka naam":{"en":"👤 Your name","hi":"👤 आपका नाम"},
+"👤 Driver ka naam":{"en":"👤 Driver name","hi":"👤 ड्राइवर का नाम"},
 "📱 10 digit mobile number":{"en":"📱 10-digit phone","hi":"📱 10 अंकों का फ़ोन"},
+"📱 Phone number":{"en":"📱 Phone number","hi":"📱 फ़ोन नंबर"},
+"🔢 Gaadi ka number":{"en":"🔢 Vehicle number","hi":"🔢 गाड़ी का नंबर"},
 "📧 Email":{"en":"📧 Email","hi":"📧 ईमेल"},
 "🔒 Password (6+ akshar)":{"en":"🔒 Password (6+ chars)","hi":"🔒 पासवर्ड (6+ अक्षर)"},
+"Jaise: Ramesh Kumar":{"en":"e.g. Ramesh Kumar","hi":"जैसे: रमेश कुमार"},
+"Jaise: 9876543210":{"en":"e.g. 9876543210","hi":"जैसे: 9876543210"},
+"Email likho":{"en":"Enter email","hi":"ईमेल लिखें"},
+"Password likho":{"en":"Enter password","hi":"पासवर्ड लिखें"},
+"Naam likho":{"en":"Enter name","hi":"नाम लिखें"},
+"10 digit number":{"en":"10-digit number","hi":"10 अंकों का नंबर"},
+"Aakhri 4 number likho":{"en":"Enter last 4 digits","hi":"आख़िरी 4 अंक लिखें"},
+"Poora number":{"en":"Full plate number","hi":"पूरा गाड़ी नंबर"},
+"Daily fee ₹":{"en":"Daily fee ₹","hi":"रोज़ का किराया ₹"},
+"jaise: naam@ybl":{"en":"e.g. name@ybl","hi":"जैसे: naam@ybl"},
+"12 digit UTR":{"en":"12-digit UTR","hi":"12 अंकों का UTR"},
+"Jama kiya cash ₹":{"en":"Cash handed over ₹","hi":"जमा किया कैश ₹"},
+"Gaadi number":{"en":"Vehicle number","hi":"गाड़ी नंबर"},
+"Driver ka mobile number":{"en":"Driver phone number","hi":"ड्राइवर का मोबाइल नंबर"},
+"Naye staff ka phone number":{"en":"New staff phone number","hi":"नए स्टाफ़ का फ़ोन नंबर"},
+"Naya password (6+ akshar)":{"en":"New password (6+ chars)","hi":"नया पासवर्ड (6+ अक्षर)"},
+"💰 Roz ka rent (₹)":{"en":"💰 Daily fee (₹)","hi":"💰 रोज़ का किराया (₹)"},
+"💳 UPI ID":{"en":"💳 UPI ID","hi":"💳 UPI आईडी"},
+"📅 Date se / tak":{"en":"📅 From / To date","hi":"📅 तारीख़ से / तक"},
+"Tip: Sirf aakhri 4 number (jaise 1234) likhne par naam khud bhar jaayega.":{"en":"Tip: Type just the last 4 digits (e.g. 1234) to auto-fill saved details.","hi":"टिप: सिर्फ़ आख़िरी 4 अंक (जैसे 1234) लिखने पर नाम ख़ुद भर जाएगा।"},
+"12 mahine se purane":{"en":"Older than 12 months","hi":"12 महीने से पुराने"},
+"6 mahine se purane":{"en":"Older than 6 months","hi":"6 महीने से पुराने"},
+"3 mahine se purane":{"en":"Older than 3 months","hi":"3 महीने से पुराने"},
+"Pehle":{"en":"First","hi":"पहले"},
+"se backup le lo. Sirf band aur clear records hatenge.":{"en":"to take a backup. Only closed & paid records are deleted.","hi":"से बैकअप ले लें। सिर्फ़ बंद और क्लियर रिकॉर्ड हटेंगे।"},
+"30 din se CSV backup nahi liya. Neeche":{"en":"No CSV backup in 30 days. Tap","hi":"30 दिन से CSV बैकअप नहीं लिया। नीचे"},
+"dabao.":{"en":"below.","hi":"दबाएँ।"},
+"Download CSV":{"en":"Download CSV","hi":"CSV डाउनलोड"},
+"☰ Aur → Settings":{"en":"☰ More → Settings","hi":"☰ और → सेटिंग"},
+"me daily fee save kare.":{"en":"to save the daily fee.","hi":"में रोज़ का किराया सेव करें।"},
 "📷 Scan karo":{"en":"📷 Scan","hi":"📷 स्कैन करें"},
+"Scan karo":{"en":"Scan","hi":"स्कैन करें"},
+"dabao aur gaadi ki plate dikhao":{"en":"and show the number plate","hi":"दबाएँ और गाड़ी की प्लेट दिखाएँ"},
+"Nayi gaadi ke liye":{"en":"For a new vehicle tap","hi":"नई गाड़ी के लिए"},
+"dabao":{"en":"","hi":"दबाएँ"},
+"➕ Andar":{"en":"➕ Check in","hi":"➕ अंदर करें"},
+"Aakhri 4 number likh kar naam bhar jayega":{"en":"Type last 4 digits to auto-fill driver name","hi":"आख़िरी 4 अंक लिखने पर नाम ख़ुद भर जाएगा"},
+"Gaadi jaaye toh":{"en":"When leaving tap","hi":"गाड़ी जाए तो"},
+"Gaadi lagakar":{"en":"After parking tap","hi":"गाड़ी लगाकर"},
+"OK":{"en":"OK","hi":"ठीक है"},
+"karega (green badge dikhega)":{"en":"it (green badge will show)","hi":"करेगा (हरा बैज दिखेगा)"},
+"Le jaani ho toh":{"en":"When leaving tap","hi":"ले जानी हो तो"},
+"Paisa":{"en":"Pay using","hi":"पैसा"},
+"ya":{"en":"or","hi":"या"},
+"button se de do":{"en":"button","hi":"बटन से दे दें"},
 "➕ Gaadi andar":{"en":"➕ Check in","hi":"➕ गाड़ी अंदर"},
 "➕ Meri gaadi andar karo":{"en":"➕ Park my rickshaw","hi":"➕ मेरी गाड़ी अंदर करें"},
 "🎥 Camera se number scan karo":{"en":"🎥 Live camera scan","hi":"🎥 कैमरे से स्कैन करें"},
 "📷 Photo lekar scan karo":{"en":"📷 Scan from photo","hi":"📷 फ़ोटो लेकर स्कैन करें"},
 "✅ Gaadi andar karo":{"en":"✅ Check in","hi":"✅ गाड़ी अंदर करें"},
+"✅ Andar karo":{"en":"✅ Check in","hi":"✅ अंदर करें"},
 "🟢 Andar hai":{"en":"🟢 Parked","hi":"🟢 अंदर है"},
 "🟡 Approval baaki":{"en":"🟡 Waiting OK","hi":"🟡 मंज़ूरी बाकी"},
+"⏳ OK baaki":{"en":"⏳ OK pending","hi":"⏳ मंज़ूरी बाकी"},
+"✔ OK":{"en":"✔ OK","hi":"✔ ठीक"},
 "🔴 Bahar gayi":{"en":"🔴 Left","hi":"🔴 बाहर गई"},
 "❌ Cancel":{"en":"❌ Cancelled","hi":"❌ रद्द"},
 "✅ Clear":{"en":"✅ Paid","hi":"✅ क्लियर"},
@@ -1244,9 +1319,11 @@ const D={
 "❌ Nahi hai":{"en":"❌ Reject","hi":"❌ नहीं है"},
 "❌ Nahi mila":{"en":"❌ Decline","hi":"❌ नहीं मिला"},
 "🚪 Bahar bhejo":{"en":"🚪 Check out","hi":"🚪 बाहर भेजें"},
+"Bahar bhejo":{"en":"Check out","hi":"बाहर भेजें"},
 "✅ Bahar OK":{"en":"✅ Exit OK","hi":"✅ बाहर ठीक"},
 "❌ Roko":{"en":"❌ Hold","hi":"❌ रोकें"},
 "🚪 Gaadi bahar le jaani hai":{"en":"🚪 Request exit","hi":"🚪 गाड़ी बाहर ले जानी है"},
+"Gaadi bahar le jaani hai":{"en":"Request exit","hi":"गाड़ी बाहर ले जानी है"},
 "💵 Maine cash de diya":{"en":"💵 I gave cash","hi":"💵 मैंने कैश दे दिया"},
 "🔢 UPI kar diya? UTR number daalo":{"en":"🔢 Paid UPI? Enter UTR","hi":"🔢 UPI किया? UTR लिखें"},
 "✅ UTR bhejo":{"en":"✅ Submit UTR","hi":"✅ UTR भेजें"},
@@ -1281,12 +1358,83 @@ const D={
 "👥 Staff sambhalo":{"en":"👥 Manage staff","hi":"👥 स्टाफ़ संभालें"},
 "✅ Staff banao":{"en":"✅ Make staff","hi":"✅ स्टाफ़ बनाएँ"},
 "Hatao":{"en":"Remove","hi":"हटाएँ"},
+"✅ Save":{"en":"✅ Save","hi":"✅ सेव करें"},
 "🔔 Awaaz aur Alert setting":{"en":"🔔 Sound & alerts","hi":"🔔 आवाज़ और अलर्ट"},
 "🔔 Alerts chalu karo":{"en":"🔔 Turn on alerts","hi":"🔔 अलर्ट चालू करें"},
 "🚪 Bahar niklo (Sign out)":{"en":"🚪 Sign out","hi":"🚪 बाहर निकलें"},
+"🚪 Sign out":{"en":"🚪 Sign out","hi":"🚪 बाहर निकलें"},
+"🚗 Gaadi aane ka alert":{"en":"🚗 Vehicle entry alert","hi":"🚗 गाड़ी आने का अलर्ट"},
+"🚪 Gaadi jaane ka alert":{"en":"🚪 Vehicle exit alert","hi":"🚪 गाड़ी जाने का अलर्ट"},
+"💰 Payment alert":{"en":"💰 Payment alert","hi":"💰 पेमेंट अलर्ट"},
+"👤 Role badalne ka alert":{"en":"👤 Role change alert","hi":"👤 रोल बदलने का अलर्ट"},
+"🔔 Beep awaaz":{"en":"🔔 Beep sound","hi":"🔔 बीप आवाज़"},
+"📳 Vibrate":{"en":"📳 Vibrate","hi":"📳 वाइब्रेट"},
+"🔊 Bol kar bataye":{"en":"🔊 Speak alerts aloud","hi":"🔊 बोलकर बताए"},
 "Save ho raha hai…":{"en":"Saving…","hi":"सेव हो रहा है…","ur":"محفوظ ہو رہا ہے…","mr":"सेव्ह होत आहे…","gu":"સેવ થાય છે…","bn":"সেভ হচ্ছে…","pa":"ਸੇਵ ਹੋ ਰਿਹਾ ਹੈ…","ta":"சேமிக்கிறது…","te":"సేవ్ అవుతోంది…"},
 "Save ho gaya ✅":{"en":"Saved ✅","hi":"सेव हो गया ✅","ur":"محفوظ ہو گیا ✅","mr":"सेव्ह झाले ✅","gu":"સેવ થયું ✅","bn":"সেভ হয়েছে ✅","pa":"ਸੇਵ ਹੋ ਗਿਆ ✅","ta":"சேமிக்கப்பட்டது ✅","te":"సేవ్ అయింది ✅"},
 "Offline save hua — internet aane par sync hoga.":{"en":"Saved offline — will sync later.","hi":"ऑफ़लाइन सेव हुआ — इंटरनेट आने पर सिंक होगा।"},
+"Account khul raha hai…":{"en":"Opening account…","hi":"अकाउंट खुल रहा है…"},
+"Thoda ruko.":{"en":"Please wait.","hi":"थोड़ा रुकें।"},
+"Account ban gaya ✅":{"en":"Account created ✅","hi":"अकाउंट बन गया ✅"},
+"Internet slow hai. Thoda ruko ya app dobara kholo.":{"en":"Internet is slow. Please wait or reopen the app.","hi":"इंटरनेट धीमा है। थोड़ा रुकें या ऐप दोबारा खोलें।"},
+"Awaaz band.":{"en":"Voice off.","hi":"आवाज़ बंद।"},
+"Is phone me mic typing support nahi hai.":{"en":"Voice typing is not supported on this phone.","hi":"इस फ़ोन में बोलकर लिखना सपोर्ट नहीं है।"},
+"🎤 Bolo… (jaise naam ya number)":{"en":"🎤 Speak now (name or number)…","hi":"🎤 बोलें… (नाम या नंबर)"},
+"Awaaz samajh nahi aayi. Dobara try karo ya type karo.":{"en":"Could not hear clearly. Try again or type.","hi":"आवाज़ समझ नहीं आई। दोबारा बोलें या लिखें।"},
+"Mic chalu nahi hua.":{"en":"Mic did not start.","hi":"माइक चालू नहीं हुआ।"},
+"Ginti ho rahi hai…":{"en":"Counting…","hi":"गिनती हो रही है…"},
+"CSV ban rahi hai…":{"en":"Preparing CSV…","hi":"CSV बन रही है…"},
+"Purane records saaf ho rahe hain…":{"en":"Cleaning old records…","hi":"पुराने रिकॉर्ड साफ़ हो रहे हैं…"},
+"Purani history dhund raha hoon…":{"en":"Searching history…","hi":"पुरानी हिस्ट्री ढूँढ रहे हैं…"},
+"Dhund raha hoon…":{"en":"Searching…","hi":"ढूँढ रहे हैं…"},
+"Ek baar me 31 din tak ka hisaab chuno.":{"en":"Pick up to 31 days at a time.","hi":"एक बार में 31 दिन तक का हिसाब चुनें।"},
+"Ek baar me 31 din tak ka CSV nikalo.":{"en":"Export up to 31 days at a time.","hi":"एक बार में 31 दिन तक का CSV निकालें।"},
+"Dusri date pehli date se pehle hai.":{"en":"End date is before start date.","hi":"दूसरी तारीख़ पहली तारीख़ से पहले है।"},
+"1 se 100000 ke beech daily fee bharo.":{"en":"Enter daily fee between 1 and 100000.","hi":"1 से 100000 के बीच रोज़ का किराया भरें।"},
+"Sahi UPI ID likho (jaise naam@ybl).":{"en":"Enter a valid UPI ID (e.g. name@ybl).","hi":"सही UPI आईडी लिखें (जैसे naam@ybl)।"},
+"12 number ka sahi UTR likho.":{"en":"Enter a valid 12-digit UTR.","hi":"12 अंकों का सही UTR लिखें।"},
+"Email aur password dono bharo.":{"en":"Enter both email and password.","hi":"ईमेल और पासवर्ड दोनों भरें।"},
+"Sahi email likho.":{"en":"Enter a valid email.","hi":"सही ईमेल लिखें।"},
+"Password 6+ akshar ka rakho.":{"en":"Password must be 6+ characters.","hi":"पासवर्ड 6+ अक्षर का रखें।"},
+"Password set ho gaya ✅":{"en":"Password set ✅","hi":"पासवर्ड सेट हो गया ✅"},
+"Pehle naam aur 10 digit phone number bharo.":{"en":"Enter name and 10-digit phone first.","hi":"पहले नाम और 10 अंकों का फ़ोन भरें।"},
+"Pehle upar apna email likho.":{"en":"Enter your email above first.","hi":"पहले ऊपर अपना ईमेल लिखें।"},
+"Reset link bhej diya hai. Spam folder bhi dekho.":{"en":"Reset link sent. Check your Spam folder too.","hi":"रीसेट लिंक भेज दिया है। स्पैम फ़ोल्डर भी देखें।"},
+"Pehle Settings me UPI ID save karo.":{"en":"Save a UPI ID in Settings first.","hi":"पहले सेटिंग में UPI आईडी सेव करें।"},
+"Pehle maalik Settings me daily fee save kare.":{"en":"Owner must save daily fee in Settings first.","hi":"पहले मालिक सेटिंग में रोज़ का किराया सेव करें।"},
+"QR tool load nahi hua. App refresh karo.":{"en":"QR tool failed to load. Refresh the app.","hi":"QR लोड नहीं हुआ। ऐप रिफ्रेश करें।"},
+"UPI ID copy ho gaya ✅":{"en":"UPI ID copied ✅","hi":"UPI आईडी कॉपी हो गया ✅"},
+"PhonePe · GPay · Paytm se scan karo":{"en":"Scan with PhonePe · GPay · Paytm","hi":"PhonePe · GPay · Paytm से स्कैन करें"},
+"🖨️ Print / Save PDF":{"en":"🖨️ Print / Save PDF","hi":"🖨️ प्रिंट / PDF सेव"},
+"📋 Copy UPI":{"en":"📋 Copy UPI","hi":"📋 UPI कॉपी"},
+"❌ Band karo":{"en":"❌ Close","hi":"❌ बंद करें"},
+"🔦 Light":{"en":"🔦 Torch","hi":"🔦 लाइट"},
+"Driver ka naam likho.":{"en":"Enter driver name.","hi":"ड्राइवर का नाम लिखें।"},
+"Poora gaadi number likho.":{"en":"Enter full plate number.","hi":"पूरा गाड़ी नंबर लिखें।"},
+"10 digit mobile number likho.":{"en":"Enter 10-digit mobile number.","hi":"10 अंकों का मोबाइल नंबर लिखें।"},
+"Gaadi number aur 10 digit mobile number bharo.":{"en":"Enter plate number and 10-digit phone.","hi":"गाड़ी नंबर और 10 अंकों का मोबाइल नंबर भरें।"},
+"Jama kiya cash likho.":{"en":"Enter cash handed over.","hi":"जमा किया कैश लिखें।"},
+"Kam se kam 3 akshar ya number likho.":{"en":"Type at least 3 letters or digits.","hi":"कम से कम 3 अक्षर या नंबर लिखें।"},
+"History ke liye maalik se permission maango.":{"en":"Ask the owner for history permission.","hi":"हिस्ट्री के लिए मालिक से इजाज़त माँगें।"},
+"Is date par koi payment nahi.":{"en":"No payments on this date.","hi":"इस तारीख़ पर कोई पेमेंट नहीं।"},
+"Is gaadi par kuch baaki nahi hai.":{"en":"Nothing due for this vehicle.","hi":"इस गाड़ी पर कुछ बाकी नहीं है।"},
+"Is number ka account nahi mila. Pehle account banwayein.":{"en":"No account found with this number.","hi":"इस नंबर का अकाउंट नहीं मिला। पहले अकाउंट बनवाएँ।"},
+"Is number ka driver account nahi hai. Pehle driver account banaye.":{"en":"No driver account with this number.","hi":"इस नंबर का ड्राइवर अकाउंट नहीं है।"},
+"Is driver ke paas pehle se dusri gaadi judi hai.":{"en":"This driver already has another vehicle linked.","hi":"इस ड्राइवर से पहले से दूसरी गाड़ी जुड़ी है।"},
+"Ye gaadi saved nahi hai. Pehle iski entry karo.":{"en":"Vehicle not saved yet. Check it in first.","hi":"यह गाड़ी सेव नहीं है। पहले एंट्री करें।"},
+"Ye nayi gaadi hai. Poora number aur naam bharo.":{"en":"New vehicle. Enter full plate and name.","hi":"यह नई गाड़ी है। पूरा नंबर और नाम भरें।"},
+"Ye gaadi andar nahi hai. Green button dabao.":{"en":"Vehicle is not parked. Tap the green button.","hi":"यह गाड़ी अंदर नहीं है। हरा बटन दबाएँ।"},
+"Ye number register nahi hua. Staff se baat karo.":{"en":"Could not register plate. Contact staff.","hi":"यह नंबर रजिस्टर नहीं हुआ। स्टाफ़ से बात करें।"},
+"Saved list nahi khuli. Poora number likho.":{"en":"Saved list did not load. Type full number.","hi":"सेव लिस्ट नहीं खुली। पूरा नंबर लिखें।"},
+"Andar wali gaadi dikh rahi hai.":{"en":"Showing parked vehicles.","hi":"अंदर वाली गाड़ी दिख रही है।"},
+"Number check karke green button dabao.":{"en":"Check the number and tap green.","hi":"नंबर देखकर हरा बटन दबाएँ।"},
+"Padh nahi paya. Paas se photo lo ya number type karo.":{"en":"Could not read plate. Take a closer photo or type.","hi":"पढ़ नहीं पाया। पास से फ़ोटो लें या नंबर लिखें।"},
+"Plate padh raha hai… pehli baar internet chahiye.":{"en":"Reading plate… needs internet first time.","hi":"प्लेट पढ़ रहे हैं… पहली बार इंटरनेट चाहिए।"},
+"Scan nahi chala. Number type kar do.":{"en":"Scan failed. Type the number.","hi":"स्कैन नहीं चला। नंबर लिख दें।"},
+"Dobara scan karo ya number type karo.":{"en":"Scan again or type the number.","hi":"दोबारा स्कैन करें या नंबर लिखें।"},
+"Staff hata diya ✅":{"en":"Staff removed ✅","hi":"स्टाफ़ हटा दिया ✅"},
+"Is browser me alerts support nahi hain.":{"en":"Alerts are not supported in this browser.","hi":"इस ब्राउज़र में अलर्ट सपोर्ट नहीं हैं।"},
+"Alerts band hain. Browser settings me allow karo.":{"en":"Alerts blocked. Allow them in browser settings.","hi":"अलर्ट बंद हैं। ब्राउज़र सेटिंग में चालू करें।"},
 "🔍 Aakhri 4 number, naam ya phone":{"en":"🔍 Last 4 digits, name or phone","hi":"🔍 आख़िरी 4 अंक, नाम या फ़ोन"},
 "Driver name":{"en":"Driver name","hi":"ड्राइवर का नाम","ur":"ڈرائیور کا نام","mr":"चालकाचे नाव","gu":"ડ્રાઇવરનું નામ","bn":"চালকের নাম","pa":"ਡਰਾਈਵਰ ਦਾ ਨਾਮ","ta":"ஓட்டுநர் பெயர்","te":"డ్రైవర్ పేరు"},
 "Andar hai":{"en":"Parked","hi":"अंदर है"},
@@ -1321,17 +1469,37 @@ const dyn=[
   [/^Aur dikhao \((\d+)\)$/,{en:'Show more ($1)',hi:'और दिखाएँ ($1)'}],
   [/^💵 (₹[\d.,]+) Cash$/,{en:'💵 $1 Cash',hi:'💵 $1 कैश'}],
   [/^💳 (₹[\d.,]+) UPI$/,{en:'💳 $1 UPI',hi:'💳 $1 UPI'}],
-  [/^🌙 Raat ki ginti: (.*)$/,{en:'🌙 Night count: $1',hi:'🌙 रात की गिनती: $1'}]
+  [/^🌙 Raat ki ginti: (.*)$/,{en:'🌙 Night count: $1',hi:'🌙 रात की गिनती: $1'}],
+  [/^Likha: (.*)$/,{en:'Typed: $1',hi:'लिखा: $1'}],
+  [/^History: (ON|OFF)$/,{en:'History: $1',hi:'हिस्ट्री: $1'}],
+  [/^History: (\d+) baar · ₹([\d.,]+)$/,{en:'History: $1 visits · ₹$2',hi:'हिस्ट्री: $1 बार · ₹$2'}],
+  [/^Saaf hua — Parking: (\d+), Payments: (\d+)\.(.*)$/,{en:'Cleaned — Parking: $1, Payments: $2.$3',hi:'साफ़ हुआ — पार्किंग: $1, पेमेंट: $2.$3'}],
+  [/^(\d+) entries download ho gayin ✅$/,{en:'$1 entries downloaded ✅',hi:'$1 एंट्री डाउनलोड हो गईं ✅'}],
+  [/^Date: (.*)$/,{en:'Date: $1',hi:'तारीख़: $1'}],
+  [/^Cash jama nahi$/,{en:'Cash not submitted',hi:'कैश जमा नहीं'}],
+  [/^✅ Poora jama$/,{en:'✅ Fully submitted',hi:'✅ पूरा जमा'}],
+  [/^⚠️ (₹[\d.,]+) kam$/,{en:'⚠️ $1 short',hi:'⚠️ $1 कम'}],
+  [/^(₹[\d.,]+) zyada$/,{en:'$1 extra',hi:'$1 ज़्यादा'}],
+  [/^(.+): (ON|OFF)$/,{en:'$1: $2',hi:'$1: $2'}]
 ];
 let L='';try{L=localStorage.getItem('lang')||''}catch(e){}
 const s=document.createElement('select');s.setAttribute('aria-label','Language');
 s.innerHTML='<option value="">🌐 भाषा</option><option value="hg">Hinglish</option><option value="hi">हिंदी</option><option value="en">English</option><option value="ur">اردو</option><option value="mr">मराठी</option><option value="gu">ગુજરાતી</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option>';
 s.value=L;s.onchange=()=>{try{localStorage.setItem('lang',s.value)}catch(e){}location.reload()};
 const slot=document.getElementById('langslot');if(slot)slot.append(s);else document.querySelector('h1').after(s);
-if(!L)return;if(L==='ur')document.body.dir='rtl';
+if(!L)return;
+document.documentElement.lang=L==='hg'?'hi':L;
+if(L==='ur')document.body.dir='rtl';
 const tr=v=>{
   const k=v.trim();
   if(Object.hasOwn(D,k)&&D[k][L]&&D[k][L]!==k)return v.replace(k,()=>D[k][L]);
+  if(L==='hi'){
+    const m=/^(.+): (ON|OFF)$/.exec(k);
+    if(m){
+      const lbl=Object.hasOwn(D,m[1])&&D[m[1]].hi?D[m[1]].hi:m[1];
+      return v.replace(k,`${lbl}: ${m[2]==='ON'?'चालू':'बंद'}`);
+    }
+  }
   for(const [re,map] of dyn)if(map[L]&&re.test(k))return v.replace(k,k.replace(re,map[L]));
   return v;
 };

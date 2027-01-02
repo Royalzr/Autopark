@@ -1,4 +1,4 @@
-const C='autopark-v3';
+const C='autopark-v4';
 const V='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
 const CORE=['./','qr.js','guide.html','pay.html','manifest.json','icon-192.png',V+'app.js',V+'auth.js',V+'firestore.js'];
 const save=async(key,res)=>{if(res.ok)await (await caches.open(C)).put(key,res.clone());return res};
