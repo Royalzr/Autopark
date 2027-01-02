@@ -5,8 +5,8 @@
  "start_url": "/Autopark/",
  "scope": "/Autopark/",
  "display": "standalone",
- "background_color": "#ffffff",
- "theme_color": "#0f766e",
+ "background_color": "#f8f8f5",
+ "theme_color": "#ffc400",
  "icons": [
   {
    "src": "icon-192.png",

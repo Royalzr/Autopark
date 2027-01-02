@@ -1,10 +1,10 @@
-const C='autopark-v1';
+const C='autopark-v2';
 const V='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
-const CORE=['./','manifest.json','icon-192.png',V+'app.js',V+'auth.js',V+'firestore.js'];
+const CORE=['./','qr.js','guide.html','pay.html','manifest.json','icon-192.png',V+'app.js',V+'auth.js',V+'firestore.js'];
 const save=async(key,res)=>{if(res.ok)await (await caches.open(C)).put(key,res.clone());return res};
 
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(Promise.allSettled(CORE.map(async u=>save(u,await fetch(u,{cache:'no-cache'})))))});
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 
 self.addEventListener('fetch',e=>{
   const r=e.request, u=new URL(r.url);

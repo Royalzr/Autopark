@@ -1,10 +1,49 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AutoPark payment</title>
-<style>body{font:20px sans-serif;padding:20px;text-align:center}a,button{display:block;width:100%;box-sizing:border-box;padding:18px;margin:12px 0;border:2px solid #141414;border-radius:12px;background:#ffc400;color:#141414;font:bold 20px sans-serif;text-decoration:none}</style>
-<h1>AutoPark</h1><div id="v">Link sahi nahi hai.</div>
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffc400">
+<title>AutoPark Payment</title>
+<style>
+:root{--bg:#f8f8f5;--fg:#111;--card:#fff;--mut:#555;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#111110;--fg:#f6f6f0;--card:#1e1e1c;--mut:#b5b5ac}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:26rem;padding:16px;background:var(--bg);color:var(--fg);font:18px/1.45 system-ui,sans-serif;text-align:center}
+.card{background:var(--card);border:2px solid #d4d4cc;border-radius:18px;padding:18px;margin-top:10px}
+.amt{font-size:2.4rem;font-weight:900;margin:4px 0}
+.qrbox{display:inline-block;background:#fff;padding:10px;border:3px solid #111;border-radius:14px;margin:10px 0}
+.qrbox svg{display:block;max-width:100%;height:auto}
+a,button{display:block;width:100%;padding:16px;margin:10px 0;border:2px solid #111;border-radius:14px;background:#ffc400;color:#111;font:800 19px system-ui,sans-serif;text-decoration:none;cursor:pointer}
+button.sec{background:#efefea;color:#111}
+.hint{color:var(--mut);font-size:15px}
+</style>
+<script src="qr.js"></script>
+</head>
+<body>
+<h1>🛺 AutoPark Pro</h1>
+<div id="v" class="card">Link sahi nahi hai.</div>
 <script>
-const q=new URLSearchParams(location.search),pa=q.get('pa')||'',am=Number(q.get('am'));
-if(/^[\w.-]+@[\w.-]+$/.test(pa)&&am>0&&am<=100000){
-  document.getElementById('v').innerHTML=`<h2>₹${am}</h2><p>UPI ID: <b>${pa}</b></p><a href="upi://pay?pa=${encodeURIComponent(pa)}&pn=AutoPark&am=${am}&cu=INR">UPI se pay karo</a><button id="c">UPI ID copy karo</button><p>Pay karne se pehle UPI ID aur naam check karo. Pay ke baad staff ko batao.</p>`;
-  document.getElementById('c').onclick=e=>navigator.clipboard.writeText(pa).then(()=>e.target.textContent='Copy ho gaya');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function copyText(txt,btn){
+  const done=()=>{btn.textContent='✅ Copy ho gaya'};
+  const fallback=()=>{const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.append(ta);ta.select();try{document.execCommand('copy');done()}catch(e){btn.textContent=txt}ta.remove()};
+  if(navigator.clipboard?.writeText)navigator.clipboard.writeText(txt).then(done,fallback);else fallback();
+}
+const q=new URLSearchParams(location.search),pa=(q.get('pa')||'').trim(),am=Number(q.get('am'));
+if(/^[\w.-]+@[\w.-]+$/.test(pa)&&am>0&&am<=500000){
+  const uri=`upi://pay?pa=${encodeURIComponent(pa)}&pn=AutoPark&am=${am}&cu=INR`;
+  const qr=window.AutoParkQR?`<div class="qrbox">${window.AutoParkQR.svg(uri,230)}</div>`:'';
+  document.getElementById('v').innerHTML=
+    `<div class="amt">₹${am}</div>`+
+    `<div>UPI ID: <b>${esc(pa)}</b></div>`+
+    qr+
+    `<div class="hint">Kisi bhi PhonePe / GPay / Paytm se QR scan karo ya button dabao</div>`+
+    `<a href="${uri}">💳 UPI se ₹${am} pay karo</a>`+
+    `<button id="c" class="sec">📋 UPI ID copy karo</button>`+
+    `<p class="hint">Pay karne se pehle naam aur UPI ID check karo. Pay ke baad staff ko batao ya app me UTR daalo.</p>`;
+  document.getElementById('c').onclick=e=>copyText(pa,e.target);
 }
 </script>
+</body>
+</html>

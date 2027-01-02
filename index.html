@@ -84,11 +84,19 @@ details[open]>summary::after{content:'▴'}
 .vid{display:flex;align-items:center;gap:8px;padding:11px 12px;margin:5px 0;border-radius:12px;background:var(--soft);color:var(--fg);font-weight:800;text-decoration:none}
 .empty{text-align:center;padding:24px 12px;color:var(--mut);font-weight:700}
 .empty .bigico{font-size:44px;display:block;margin-bottom:6px}
+.qrmodal{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:14px}
+.qrcard{background:#fff;color:#111;border:3px solid #111;border-radius:20px;padding:18px;width:100%;max-width:24rem;text-align:center;max-height:94vh;overflow:auto}
+.qrbox{display:inline-block;background:#fff;padding:8px;border:3px solid #111;border-radius:14px;margin:8px 0}
+.qrbox svg{display:block;max-width:100%;height:auto}
+.qramt{font-size:2.2rem;font-weight:900;line-height:1.1;margin:4px 0}
+.qrupi{font-size:16px;font-weight:700;word-break:break-all;margin:4px 0}
+@media print{body>*:not(#qrmodal){display:none!important}.qrmodal{position:static;background:#fff;padding:0}.qrcard{border:none;max-width:none}.noprint{display:none!important}}
 </style>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
 <link rel="manifest" href="manifest.json">
+<script src="qr.js"></script>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
 </head>
 <body>
@@ -178,7 +186,7 @@ const btn=(t,a,id='',c='')=>`<button type="button" class="${c}" data-a="${a}" da
 const inp=(id,ph,v='',type='text',extra='')=>`<input id="${id}" type="${type}" placeholder="${ph}" value="${esc(v)}" ${extra}>`;
 const micBtn=(target,mode)=>SR?`<button type="button" class="iconbtn soft" data-a="mic" data-id="${esc(target+':'+mode)}" title="Bolkar likho" aria-label="Voice input">🎤</button>`:'';
 const plateInRow=(id,ph,v='')=>`<div class="inrow"><input id="${id}" class="plate-in" placeholder="${ph}" value="${esc(v)}" autocapitalize="characters" autocomplete="off" enterkeyhint="done">${micBtn(id,'plate')}</div>`;
-const pwField=(id,ph,v='')=>`<div class="pwbox"><input id="${id}" type="${showPw?'text':'password'}" placeholder="${ph}" value="${esc(v)}" autocomplete="current-password"><button type="button" class="iconbtn soft" data-a="togglepw" aria-label="Show password">${showPw?'🙈':'👁️'}</button></div>`;
+const pwField=(id,ph,v='',ac='current-password')=>`<div class="pwbox"><input id="${id}" type="${showPw?'text':'password'}" placeholder="${ph}" value="${esc(v)}" autocomplete="${ac}"><button type="button" class="iconbtn soft" data-a="togglepw" aria-label="Show password">${showPw?'🙈':'👁️'}</button></div>`;
 
 // Voice alerts preferences.
 const prefs={entry:1,exit:1,payment:1,role:1,sound:1,vibrate:1,speak:0};
@@ -208,7 +216,7 @@ function renderAuth(){
          `<label class="lbl" for="phone">📱 10 digit mobile number</label>${inp('phone','Jaise: 9876543210',ph,'tel','inputmode="numeric" maxlength="14"')}`
         :'')+
       `<label class="lbl" for="email">📧 Email</label>${inp('email','Email likho',em,'email','autocomplete="email"')}`+
-      `<label class="lbl" for="pass">🔒 Password (6+ akshar)</label>${pwField('pass','Password likho',pw)}`+
+      `<label class="lbl" for="pass">🔒 Password (6+ akshar)</label>${pwField('pass','Password likho',pw,isNew?'new-password':'current-password')}`+
       (isNew
         ?btn('✅ Naya account banao','signup','','ok big')
         :btn('➡️ Login karo','signin','','go big')+btn('❓ Password bhool gaye?','reset','','soft sm'))+
@@ -296,8 +304,9 @@ function listen(){
   const watch=(q,fn)=>dataSubs.push(F.onSnapshot(q,s=>{fn(s);render()},e=>say(e.message)));
   const list=s=>s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}));
   watch(ref('settings','appConfig'),d=>cfg=d.data());
-  const onSession=watcher('entry',(n,o)=>staff()?(!o?'Gaadi aayi: '+speakPlate(n.plateNumber):n.checkoutRequestedAt&&!o.checkoutRequestedAt?'Check-out request: '+speakPlate(n.plateNumber):''):(o&&o.entryStatus!==n.entryStatus?speakPlate(n.plateNumber)+' entry '+n.entryStatus:o&&o.parkingStatus!==n.parkingStatus?speakPlate(n.plateNumber)+' bahar gayi':''),staff()&&(v=>'Gaadi gayi: '+speakPlate(v.plateNumber)));
-  const onPay=watcher('payment',(n,o)=>staff()?(!o&&n.status==='pending'?'Payment check karo: ₹'+n.amount:''):(o&&o.status!==n.status?'Payment ₹'+n.amount+' '+n.status:''));
+  const stLbl=x=>x==='approved'?'OK ho gaya':x==='rejected'?'mana ho gaya':x==='verified'?'mil gaya':x;
+  const onSession=watcher('entry',(n,o)=>staff()?(!o?'Gaadi aayi: '+speakPlate(n.plateNumber):n.checkoutRequestedAt&&!o.checkoutRequestedAt?'Check-out request: '+speakPlate(n.plateNumber):''):(o&&o.entryStatus!==n.entryStatus?speakPlate(n.plateNumber)+' entry '+stLbl(n.entryStatus):o&&o.parkingStatus!==n.parkingStatus?speakPlate(n.plateNumber)+' bahar gayi':''),staff()&&(v=>'Gaadi gayi: '+speakPlate(v.plateNumber)));
+  const onPay=watcher('payment',(n,o)=>staff()?(!o&&n.status==='pending'?'Payment check karo: ₹'+n.amount:''):(o&&o.status!==n.status?'Payment ₹'+n.amount+' '+stLbl(n.status):''));
   watch(F.query(col('parkingSessions'),staff()?F.or(F.where('parkingStatus','==','checked_in'),F.where('hasDue','==',true)):F.where('driverUid','==',user.uid)),s=>{sessions=list(s);onSession(s)});
   watch(F.query(col('payments'),staff()?F.where('status','==','pending'):F.where('driverUid','==',user.uid)),s=>{pays=list(s);onPay(s)});
 }
@@ -363,7 +372,10 @@ function card(s){
   if(staff()){
     if(open&&s.entryStatus==='pending_approval')h+=`<div class="grid2">${btn('✅ OK','approve',s.id,'ok')}${btn('❌ Nahi hai','reject',s.id,'bad')}</div>`;
     if(p)h+=`<div class="grid2">${btn('✅ ₹'+p.amount+' Mila','verify',p.id,'ok')}${btn('❌ Nahi mila','decline',p.id,'bad')}</div>`;
-    else if(d)h+=`<div class="grid2">${btn('💵 Cash mila ₹'+d,'take',s.id+':cash','ok')}${btn('💳 UPI mila ₹'+d,'take',s.id+':upi','go')}</div>`;
+    else if(d){
+      h+=`<div class="grid2">${btn('💵 Cash mila ₹'+d,'take',s.id+':cash','ok')}${btn('💳 UPI mila ₹'+d,'take',s.id+':upi','go')}</div>`;
+      if(cfg?.upiId)h+=btn('📱 QR se paisa lo','qr',s.id,'info sm');
+    }
     if(open)h+=s.checkoutRequestedAt?`<div class="grid2">${btn('✅ Bahar OK','out',s.id,'ok')}${btn('❌ Roko','noout',s.id,'bad')}</div>`:btn('🚪 Bahar bhejo','out',s.id,'soft');
     const num=tenDigits(s.phone||'');
     if(num){
@@ -377,7 +389,7 @@ function card(s){
   }else{
     if(open&&!s.checkoutRequestedAt&&!rej)h+=btn('🚪 Gaadi bahar le jaani hai','askout',s.id,'go');
     if(d&&!p){
-      if(cfg?.upiId)h+=`<a class="btn go big" href="upi://pay?pa=${encodeURIComponent(cfg.upiId)}&pn=AutoPark&am=${d}&cu=INR">💳 UPI se ₹${d} do</a>`;
+      if(cfg?.upiId)h+=`<div class="grid2"><a class="btn go big" href="upi://pay?pa=${encodeURIComponent(cfg.upiId)}&pn=AutoPark&am=${d}&cu=INR">💳 UPI se ₹${d} do</a>${btn('📱 QR dikhao','qr',s.id,'info big')}</div>`;
       h+=btn('💵 Maine cash de diya','cash',s.id,'ok');
       h+=`<details ${openUtr.has(s.id)?'open':''} data-utrbox="${esc(s.id)}"><summary>🔢 UPI kar diya? UTR number daalo</summary><div class="hint">UPI slip par 12 number ka UTR likho:</div>${inp('utr'+s.id,'12 digit UTR','','tel','inputmode="numeric" maxlength="12"')}${btn('✅ UTR bhejo','upi',s.id,'go')}</details>`;
     }
@@ -443,7 +455,8 @@ function render(preserveScroll=true){
 
     const st=helpSteps();
     const stSpeak=st.map(x=>x[1].replace(/<[^>]+>/g,'')).join('. ');
-    h+=`<details class="c" ontoggle="window.helpOpen=this.open" ${window.helpOpen?'open':''}><summary>❓ Kaise chalayein</summary>${canSpeak()?btn('🔊 Suno','sayit',stSpeak,'info sm'):''}<div class="steps">${st.map(([i,t])=>`<div class="step"><span class="ico">${i}</span><span>${t}</span></div>`).join('')}</div>${['hi','hg','en'].map(l=>`<a class="vid" href="${me.role==='admin'?'admin':staff()?'staff':'driver'}_${l}.mp4" target="_blank" rel="noopener">▶️ ${l==='hi'?'वीडियो देखें (हिंदी)':l==='hg'?'Video dekho (Hinglish)':'Watch video (English)'}</a>`).join('')}</details>`;
+    const roleKey=me.role==='admin'?'admin':staff()?'staff':'driver';
+    h+=`<details class="c" ontoggle="window.helpOpen=this.open" ${window.helpOpen?'open':''}><summary>❓ Kaise chalayein</summary>${canSpeak()?btn('🔊 Suno','sayit',stSpeak,'info sm'):''}<div class="steps">${st.map(([i,t])=>`<div class="step"><span class="ico">${i}</span><span>${t}</span></div>`).join('')}</div>${['hi','hg','en'].map(l=>`<a class="vid" href="guide.html?role=${roleKey}&lang=${l}">▶️ ${l==='hi'?'वीडियो गाइड देखें (हिंदी)':l==='hg'?'Video guide dekho (Hinglish)':'Open guide (English)'}</a>`).join('')}</details>`;
 
     h+=`<div class="inrow">${inp('q','🔍 Aakhri 4 number, naam ya phone',val('q'),'search','enterkeyhint="search"')}${micBtn('q','search')}</div>`+(full()?btn('🕘 Purani history','history','','soft sm'):'');
     h+=`<div id="list">${listHtml(val('q'))}</div>`;
@@ -474,12 +487,12 @@ function render(preserveScroll=true){
 
   if(tab==='more'){
     if(me.role==='admin'){
-      h+=`<div class="c"><b>⚙️ Fee aur UPI Setting</b><label class="lbl" for="rate">💰 Roz ka rent (₹)</label>${inp('rate','Daily fee ₹',cfg?.dailyRate,'number','inputmode="numeric"')}<label class="lbl" for="upiid">💳 UPI ID</label>${inp('upiid','UPI ID',cfg?.upiId)}${btn('✅ Setting save karo','settings','','ok')}</div>`;
+      h+=`<div class="c"><b>⚙️ Fee aur UPI Setting</b><label class="lbl" for="rate">💰 Roz ka rent (₹)</label>${inp('rate','Daily fee ₹',cfg?.dailyRate,'number','inputmode="numeric"')}<label class="lbl" for="upiid">💳 UPI ID</label>${inp('upiid','jaise: naam@ybl',cfg?.upiId)}${btn('✅ Setting save karo','settings','','ok')}${cfg?.upiId?btn('🖨️ Stand QR poster','poster','','info sm'):''}</div>`;
       h+=`<div class="c"><b>🔗 Gaadi ko driver se jodo</b><label class="lbl" for="lplate">Gaadi number</label>${plateInRow('lplate','Poora number')}<label class="lbl" for="lphone">Driver ka mobile number</label>${inp('lphone','10 digit number','','tel','inputmode="numeric"')}${btn('🔗 Jodo','linkcar','','go')}</div>`;
       h+=btn('👥 Staff sambhalo','team','','soft')+(team?`<div class="c"><label class="lbl" for="sphone">Naye staff ka phone number</label>${inp('sphone','10 digit number','','tel','inputmode="numeric"')}${btn('✅ Staff banao','mkstaff','','ok')}${team.map(t=>`<div class="c"><b>${esc(t.name)}</b> · ${esc(t.phone)}<div class="grid2">${btn('History: '+(t.canHistory?'ON':'OFF'),'allow',t.id,t.canHistory?'ok sm':'soft sm')}${btn('Hatao','unstaff',t.id,'bad sm')}</div></div>`).join('')||'<div class="hint">Abhi koi staff nahi.</div>'}</div>`:'');
     }
     const has=id=>user.providerData.some(p=>p.providerId===id);
-    h+=`<div class="c"><b>🔑 Login jaankari</b><div class="meta">${esc(user.email)}</div>${has('password')?'<div class="badge b-ok">✅ Password set hai</div>':pwField('newpw','Naya password (6+ akshar)')+btn('Password set karo','linkp','','go')}</div>`;
+    h+=`<div class="c"><b>🔑 Login jaankari</b><div class="meta">${esc(user.email)}</div>${has('password')?'<div class="badge b-ok">✅ Password set hai</div>':pwField('newpw','Naya password (6+ akshar)','','new-password')+btn('Password set karo','linkp','','go')}</div>`;
     h+=btn('🔔 Awaaz aur Alert setting','panel','','soft');
     if(panel)h+=`<div class="c">${Object.keys(labels).map(k=>btn(labels[k]+': '+(prefs[k]?'ON':'OFF'),'pref',k,prefs[k]?'ok sm':'soft sm')).join('')}</div>`;
     h+=(window.Notification?.permission==='default'?btn('🔔 Alerts chalu karo','alerts','','go'):'')+btn('🚪 Bahar niklo (Sign out)','signout','','bad');
@@ -875,6 +888,43 @@ async function checkIn(){
   await run(c);
 }
 
+function copyText(txt,el){
+  const done=()=>{if(el)el.textContent='✅ Copy ho gaya';say('UPI ID copy ho gaya ✅')};
+  const fallback=()=>{const ta=document.createElement('textarea');ta.value=txt;ta.style.cssText='position:fixed;opacity:0';document.body.append(ta);ta.select();try{document.execCommand('copy');done()}catch(e){say(txt)}ta.remove()};
+  if(navigator.clipboard?.writeText)navigator.clipboard.writeText(txt).then(done,fallback);else fallback();
+}
+function closeQR(){document.getElementById('qrmodal')?.remove()}
+function showQR(sessionId,poster=false){
+  closeQR();
+  const upi=(cfg?.upiId||'').trim();
+  if(!upi)return say('Pehle Settings me UPI ID save karo.');
+  if(!window.AutoParkQR)return say('QR tool load nahi hua. App refresh karo.');
+  const s=sessionId?find(sessionId):null;
+  const amount=poster?0:(s?due(s):0);
+  if(!poster&&!(amount>0))return say('Is gaadi par kuch baaki nahi hai.');
+  const uri=`upi://pay?pa=${encodeURIComponent(upi)}&pn=AutoPark${amount>0?'&am='+amount:''}&cu=INR`;
+  let svg='';
+  try{svg=window.AutoParkQR.svg(uri,240)}catch(e){return say('QR banane me dikkat: '+e.message)}
+  const m=document.createElement('div');
+  m.id='qrmodal';m.className='qrmodal';
+  m.innerHTML=
+    `<div class="qrcard">`+
+      `<div style="font-weight:900;font-size:1.2rem">${poster?'🛺 AutoPark Parking Payment':esc(s.plateNumber)}</div>`+
+      (amount>0?`<div class="qramt">₹${amount}</div>`:'<div class="meta">PhonePe · GPay · Paytm se scan karo</div>')+
+      `<div class="qrbox">${svg}</div>`+
+      `<div class="qrupi">UPI: ${esc(upi)}</div>`+
+      (!poster&&staff()?`<button type="button" class="ok noprint" id="qrpaid">💳 UPI mila ₹${amount}</button>`:'')+
+      (poster?`<button type="button" class="go noprint" id="qrprint">🖨️ Print / Save PDF</button>`:'')+
+      `<div class="grid2 noprint"><button type="button" class="soft sm" id="qrcopy">📋 Copy UPI</button><button type="button" class="bad sm" id="qrclose">❌ Band karo</button></div>`+
+    `</div>`;
+  document.body.append(m);
+  m.onclick=e=>{if(e.target===m)closeQR()};
+  m.querySelector('#qrclose').onclick=closeQR;
+  m.querySelector('#qrcopy').onclick=e=>copyText(upi,e.target);
+  const pr=m.querySelector('#qrprint');if(pr)pr.onclick=()=>window.print();
+  const pd=m.querySelector('#qrpaid');if(pd)pd.onclick=()=>{closeQR();actions.take(s.id+':upi')};
+}
+
 const linked=async p=>{
   try{say('Save ho raha hai…');await p();render();say('Password set ho gaya ✅')}
   catch(e){say(e.code==='auth/requires-recent-login'?'Sign out karke dobara login karo, phir try karo.':e.code==='auth/credential-already-in-use'?'Yeh email login kisi aur account se juda hai.':e.message)}
@@ -890,6 +940,8 @@ const actions={
     else render();
   },
   sayit:t=>speak(t,true),
+  qr:id=>showQR(id,false),
+  poster:()=>showQR('',true),
   mic:spec=>{const [target,mode]=spec.split(':');startMic(target,mode)},
   filt:m=>{filterMode=filterMode===m&&m!=='all'?'all':m;limit=50;render()},
   regs:loadRegs,
@@ -936,9 +988,10 @@ const actions={
   panel:()=>{panel=!panel;render()},
   pref:k=>{prefs[k]=prefs[k]?0:1;try{localStorage.setItem('prefs',JSON.stringify(prefs))}catch(e){}syncSpeakBtn();render()},
   settings:()=>{
-    const r=Number(val('rate'));
+    const r=Number(val('rate')), u=val('upiid');
     if(!(r>0&&r<=100000))return say('1 se 100000 ke beech daily fee bharo.');
-    return run(F.setDoc(ref('settings','appConfig'),{dailyRate:r,upiId:val('upiid')}));
+    if(u&&!/^[\w.-]+@[\w.-]+$/.test(u))return say('Sahi UPI ID likho (jaise naam@ybl).');
+    return run(F.setDoc(ref('settings','appConfig'),{dailyRate:r,upiId:u}));
   },
   upi:id=>{const u=val('utr'+id);if(!/^\d{12}$/.test(u))return say('12 number ka sahi UTR likho.');return pay(id,'upi',u)},
   cash:id=>pay(id,'cash'),
@@ -1250,6 +1303,9 @@ const D={
 "Sab gaadi mil gayi ✅":{"en":"All vehicles counted ✅","hi":"सब गाड़ियाँ मिल गई ✅"},
 "Abhi koi gaadi nahi hai.":{"en":"No vehicles right now.","hi":"अभी कोई गाड़ी नहीं है।"},
 "Koi approval baaki nahi ✅":{"en":"No approvals pending ✅","hi":"कोई मंज़ूरी बाकी नहीं ✅"},
+"📱 QR se paisa lo":{"en":"📱 Show QR to collect","hi":"📱 QR से पैसे लें"},
+"📱 QR dikhao":{"en":"📱 Show QR","hi":"📱 QR दिखाएँ"},
+"🖨️ Stand QR poster":{"en":"🖨️ Stand QR poster","hi":"🖨️ स्टैंड QR पोस्टर"},
 "Kisi par paisa baaki nahi ✅":{"en":"No dues ✅","hi":"किसी पर पैसा बाकी नहीं ✅"},
 "Is naam ya number ki gaadi nahi mili.":{"en":"No vehicle found for this name or number.","hi":"इस नाम या नंबर की गाड़ी नहीं मिली।"}
 };
