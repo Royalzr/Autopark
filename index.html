@@ -211,6 +211,7 @@ function renderAuth(){
         btn('🆕 Naya account','authmode','signup',isNew?'ok':'soft')+
       `</div>`+
       (canSpeak()?btn('🔊 Suno — kaise kholein','sayit',help,'info sm'):'')+
+      `<a class="btn soft sm" href="guide.html?role=driver&lang=${getLang()==='en'?'en':getLang()==='hi'?'hi':'hg'}">❓ Guide dekho (sab step)</a>`+
       (isNew
         ?`<label class="lbl" for="name">👤 Aapka naam</label>${inp('name','Jaise: Ramesh Kumar',nm)}`+
          `<label class="lbl" for="phone">📱 10 digit mobile number</label>${inp('phone','Jaise: 9876543210',ph,'tel','inputmode="numeric" maxlength="14"')}`
@@ -430,7 +431,9 @@ function render(preserveScroll=true){
   const sy=window.scrollY;
 
   if(tab==='reports'&&!full())tab='home';
-  let h=`<div class="rolebar"><span>👤 <b>${esc(me.name)}</b></span><span>${esc(roleName(me.role))}</span></div>`;
+  const roleKey=me.role==='admin'?'admin':staff()?'staff':'driver';
+  const gLang=getLang()==='en'?'en':getLang()==='hi'?'hi':'hg';
+  let h=`<div class="rolebar"><span>👤 <b>${esc(me.name)}</b> · ${esc(roleName(me.role))}</span><a class="btn soft sm" style="width:auto;min-height:38px;margin:0;padding:4px 10px" href="guide.html?role=${roleKey}&lang=${gLang}">❓ Guide</a></div>`;
   if(!cfg)h+='<div class="c warnbox">⚠️ Pehle maalik <b>☰ Aur → Settings</b> me daily fee save kare.</div>';
   if(note&&staff())h=noteCard()+h;
 
@@ -455,7 +458,6 @@ function render(preserveScroll=true){
 
     const st=helpSteps();
     const stSpeak=st.map(x=>x[1].replace(/<[^>]+>/g,'')).join('. ');
-    const roleKey=me.role==='admin'?'admin':staff()?'staff':'driver';
     h+=`<details class="c" ontoggle="window.helpOpen=this.open" ${window.helpOpen?'open':''}><summary>❓ Kaise chalayein</summary>${canSpeak()?btn('🔊 Suno','sayit',stSpeak,'info sm'):''}<div class="steps">${st.map(([i,t])=>`<div class="step"><span class="ico">${i}</span><span>${t}</span></div>`).join('')}</div>${['hi','hg','en'].map(l=>`<a class="vid" href="guide.html?role=${roleKey}&lang=${l}">▶️ ${l==='hi'?'वीडियो गाइड देखें (हिंदी)':l==='hg'?'Video guide dekho (Hinglish)':'Open guide (English)'}</a>`).join('')}</details>`;
 
     h+=`<div class="inrow">${inp('q','🔍 Aakhri 4 number, naam ya phone',val('q'),'search','enterkeyhint="search"')}${micBtn('q','search')}</div>`+(full()?btn('🕘 Purani history','history','','soft sm'):'');

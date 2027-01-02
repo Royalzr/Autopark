@@ -9,44 +9,48 @@
 :root{--bg:#f8f8f5;--fg:#111;--card:#fff;--soft:#efefea;--line:#d4d4cc;--go:#ffc400;--ok:#15803d;--bad:#dc2626;--info:#1d4ed8;--mut:#555;color-scheme:light dark}
 @media(prefers-color-scheme:dark){:root{--bg:#111110;--fg:#f6f6f0;--card:#1e1e1c;--soft:#2a2a27;--line:#44443f;--mut:#b5b5ac}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0 auto;max-width:30rem;padding:10px 10px 100px;background:var(--bg);color:var(--fg);font:18px/1.45 system-ui,-apple-system,sans-serif}
+body{margin:0 auto;max-width:30rem;padding:10px 10px 104px;background:var(--bg);color:var(--fg);font:18px/1.45 system-ui,-apple-system,sans-serif}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.top a{text-decoration:none;background:var(--soft);color:var(--fg);border:2px solid var(--line);border-radius:12px;padding:8px 12px;font-weight:800;font-size:15px}
+.top a{text-decoration:none;background:var(--soft);color:var(--fg);border:2px solid var(--line);border-radius:12px;padding:8px 14px;font-weight:800;font-size:16px}
 .selrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
-select,button{font:inherit;min-height:48px;border:2px solid var(--fg);border-radius:12px;background:var(--card);color:var(--fg);font-weight:800;padding:6px 10px;cursor:pointer}
-.prog{height:8px;background:var(--soft);border-radius:999px;overflow:hidden;margin:8px 0}
+select,button{font:inherit;min-height:50px;border:2px solid var(--fg);border-radius:12px;background:var(--card);color:var(--fg);font-weight:800;padding:6px 10px;cursor:pointer}
+.prog{height:10px;background:var(--soft);border-radius:999px;overflow:hidden;margin:8px 0}
 .prog>div{height:100%;background:var(--go);transition:width .25s ease}
 .stage{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
-.stepnum{font-size:14px;font-weight:800;color:var(--mut)}
+.stepnum{font-size:15px;font-weight:800;color:var(--mut)}
 .title{font-size:1.35rem;font-weight:900;margin:4px 0 8px}
 .phone{background:#18181b;border-radius:22px;padding:14px 12px;margin:10px 0;color:#fff;border:3px solid #3f3f46}
-.screen{background:#f8f8f5;color:#111;border-radius:14px;padding:12px;min-height:165px;display:flex;flex-direction:column;justify-content:center;gap:8px}
-.mock-btn{display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 12px;border-radius:12px;font-weight:800;font-size:17px;border:2px solid #111;text-align:center}
+.screen{background:#f8f8f5;color:#111;border-radius:14px;padding:12px;min-height:175px;display:flex;flex-direction:column;justify-content:center;gap:8px}
+.mock-btn{display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 10px;border-radius:12px;font-weight:800;font-size:16px;border:2px solid #111;text-align:center}
 .mock-go{background:#ffc400;color:#111}
 .mock-ok{background:#15803d;color:#fff;border-color:#0f5c2b}
 .mock-bad{background:#dc2626;color:#fff;border-color:#991b1b}
 .mock-info{background:#1d4ed8;color:#fff;border-color:#1e40af}
 .mock-soft{background:#efefea;color:#111;border-color:#d4d4cc}
 .mock-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.mock-plate{align-self:center;background:#ffc400;color:#111;border:3px solid #111;border-left:10px solid #1d4ed8;border-radius:8px;padding:4px 12px;font:800 1.25rem ui-monospace,monospace;letter-spacing:.05em}
-.mock-input{background:#fff;border:2px solid #111;border-radius:12px;padding:10px 12px;color:#555;font-weight:700;text-align:center}
-.mock-badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:14px;font-weight:800;align-self:center}
-.mb-ok{background:#dcfce7;color:#14532d}.mb-wait{background:#fef3c7;color:#78350f}.mb-due{background:#fee2e2;color:#7f1d1d}
-.mock-qr{align-self:center;background:#fff;padding:8px;border:3px solid #111;border-radius:12px;font-size:12px;font-weight:800;text-align:center;line-height:1}
+.mock-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mock-plate{align-self:center;background:#ffc400;color:#111;border:3px solid #111;border-left:10px solid #1d4ed8;border-radius:8px;padding:4px 12px;font:800 1.2rem ui-monospace,monospace;letter-spacing:.05em}
+.mock-input{background:#fff;border:2px solid #111;border-radius:12px;padding:10px 10px;color:#444;font-weight:700;text-align:center;font-size:16px}
+.mock-badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:14px;font-weight:800;align-self:center;text-align:center}
+.mb-ok{background:#dcfce7;color:#14532d}.mb-wait{background:#fef3c7;color:#78350f}.mb-due{background:#fee2e2;color:#7f1d1d}.mb-out{background:#e5e7eb;color:#1f2937}
+.mock-qr{align-self:center;background:#fff;color:#111;padding:8px 12px;border:3px solid #111;border-radius:12px;font-size:14px;font-weight:900;text-align:center;line-height:1.1}
 .focus{position:relative;outline:4px solid #ff6b00;outline-offset:3px;box-shadow:0 0 0 6px rgba(255,196,0,.45)}
 .focus::after{content:'👆';position:absolute;right:-6px;bottom:-18px;font-size:26px;animation:tap 1s infinite}
 @keyframes tap{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-.desc{font-size:18px;font-weight:700;margin:10px 0 4px}
+.desc{font-size:19px;font-weight:700;margin:10px 0 8px;line-height:1.5}
+.replay{width:100%;min-height:48px;background:#1d4ed8;color:#fff;border-color:#1e40af;font-size:17px}
 .dots{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.dot{min-height:36px;min-width:36px;padding:2px 8px;border-radius:10px;border:2px solid var(--line);background:var(--soft);font-size:14px}
+.dot{min-height:38px;min-width:38px;padding:2px 8px;border-radius:10px;border:2px solid var(--line);background:var(--soft);font-size:14px}
 .dot.on{background:var(--go);color:#111;border-color:#111}
+.tipnote{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:15px;font-weight:700;text-align:center}
 .bar{position:fixed;left:0;right:0;bottom:0;max-width:30rem;margin:auto;display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:2px solid var(--line)}
 .bar .play{background:var(--go);color:#111;border-color:#111}
+.bar button:disabled{opacity:.45}
 </style>
 </head>
 <body>
 <div class="top">
-  <a href="./">← App</a>
+  <a href="./" id="backbtn">← App</a>
   <strong id="hdr">AutoPark Guide</strong>
 </div>
 <div class="selrow">
@@ -72,70 +76,145 @@ select,button{font:inherit;min-height:48px;border:2px solid var(--fg);border-rad
 <script>
 const STEPS={
 driver:[
-  {t:{hi:'1. ऐप खोलें और लॉगिन करें',hg:'1. App kholo aur Login karo',en:'1. Open app & Login'},
-   d:{hi:'पुराना अकाउंट है तो "Account hai" दबाएँ। पहली बार आए हैं तो "Naya account" दबाएँ।',hg:'Purana account hai toh "Account hai" dabao. Pehli baar ho toh "Naya account" dabao.',en:'Have an account? Tap "Login". First time? Tap "New account".'},
-   m:'<div class="mock-grid"><div class="mock-btn mock-go focus">🔑 Account hai</div><div class="mock-btn mock-soft">🆕 Naya account</div></div><div class="mock-input">📧 Email · 🔒 Password</div><div class="mock-btn mock-go">➡️ Login karo</div>'},
-  {t:{hi:'2. गाड़ी अंदर करें',hg:'2. Gaadi andar karo',en:'2. Check in your rickshaw'},
-   d:{hi:'नीचे "➕ Andar" दबाएँ, फिर कैमरा से अपनी प्लेट स्कैन करें या नंबर लिखकर हरा बटन दबाएँ।',hg:'Neeche "➕ Andar" dabao, plate scan karo ya number likh kar hara button dabao.',en:'Tap "➕ Check in", scan your plate or type the number, then tap the green button.'},
-   m:'<div class="mock-btn mock-go">🎥 Camera se scan karo</div><div class="mock-plate">DL 1R 1234</div><div class="mock-btn mock-ok focus">✅ Gaadi andar karo</div>'},
-  {t:{hi:'3. स्टाफ़ की मंज़ूरी देखें',hg:'3. Staff ka OK dekho',en:'3. Wait for staff OK'},
-   d:{hi:'गाड़ी अंदर करने के बाद पीला "Approval baaki" दिखेगा। स्टाफ़ के OK करते ही हरा "Andar hai" हो जाएगा।',hg:'Entry ke baad peela "Approval baaki" dikhega. Staff OK karega toh hara "Andar hai" ho jayega.',en:'You will see yellow "Waiting OK". Once staff approves, it turns green "Parked".'},
+  {t:{hi:'1. भाषा चुनें',hg:'1. Bhasha chuno',en:'1. Choose Language'},
+   d:{hi:'सबसे ऊपर दाईं तरफ़ "🌐 भाषा" दबाएँ। हिंदी, English, मराठी, उर्दू या अपनी भाषा चुनें।',hg:'Sabse upar "🌐 भाषा" dabao. Hindi, Hinglish, English ya apni bhasha chuno.',en:'Tap "🌐 Language" at the top right to pick Hindi, Hinglish, English or 7 more languages.'},
+   m:'<div class="mock-grid"><div class="mock-btn mock-soft">🛺 AutoPark</div><div class="mock-btn mock-go focus">🌐 भाषा ▾</div></div><div class="mock-badge mb-ok">हिंदी · English · اردو · मराठी</div>'},
+  {t:{hi:'2. आवाज़ में सुनना चालू करें',hg:'2. Awaaz ON karo',en:'2. Turn on Voice'},
+   d:{hi:'ऊपर 🔇 बटन दबाएँ तो ऐप हर ज़रूरी बात बोलकर सुनाएगा। बंद करने के लिए फिर दबाएँ।',hg:'Upar 🔇 button dabao toh app har zaroori baat bolkar sunayega. Band karne ke liye phir dabao.',en:'Tap 🔇 at the top so the app speaks alerts and updates aloud.'},
+   m:'<div class="mock-grid"><div class="mock-btn mock-info focus">🔊 ON</div><div class="mock-btn mock-soft">🔇 OFF</div></div><div class="mock-badge mb-ok">🗣️ "Gaadi andar hai"</div>'},
+  {t:{hi:'3. पुराना अकाउंट लॉगिन करें',hg:'3. Purana account Login karo',en:'3. Login to your account'},
+   d:{hi:'"🔑 Account hai" दबाएँ। ईमेल और पासवर्ड लिखें। पासवर्ड देखना हो तो 👁️ दबाएँ। फिर पीला बटन दबाएँ।',hg:'"🔑 Account hai" dabao. Email aur password likho. Password dekhne ke liye 👁️ dabao. Phir peela button dabao.',en:'Tap "Login", enter email and password (use 👁️ to see it), then tap the yellow button.'},
+   m:'<div class="mock-grid"><div class="mock-btn mock-go focus">🔑 Account hai</div><div class="mock-btn mock-soft">🆕 Naya account</div></div><div class="mock-input">📧 Email · 🔒 Password 👁️</div><div class="mock-btn mock-go">➡️ Login karo</div>'},
+  {t:{hi:'4. नया अकाउंट बनाएँ',hg:'4. Naya account banao',en:'4. Create a new account'},
+   d:{hi:'पहली बार आए हैं तो "🆕 Naya account" दबाएँ। अपना नाम, 10 नंबर का फ़ोन, ईमेल और 6 अक्षर का पासवर्ड लिखकर हरा बटन दबाएँ।',hg:'Pehli baar ho toh "🆕 Naya account" dabao. Naam, 10 digit phone, email aur password bharo, phir hara button dabao.',en:'First time? Tap "New account", fill name, 10-digit phone, email and 6+ char password, then tap green.'},
+   m:'<div class="mock-btn mock-ok">🆕 Naya account</div><div class="mock-input">👤 Naam · 📱 9876543210</div><div class="mock-input">📧 Email · 🔒 6+ akshar</div><div class="mock-btn mock-ok focus">✅ Naya account banao</div>'},
+  {t:{hi:'5. पासवर्ड भूल गए?',hg:'5. Password bhool gaye?',en:'5. Forgot password?'},
+   d:{hi:'ईमेल लिखकर "❓ Password bhool gaye?" दबाएँ। आपके ईमेल पर नया पासवर्ड बनाने का लिंक आएगा। स्पैम फ़ोल्डर भी देखें।',hg:'Email likh kar "❓ Password bhool gaye?" dabao. Email par reset link aayega (Spam folder bhi dekho).',en:'Type your email and tap "Forgot password?". Check your inbox and Spam folder for the reset link.'},
+   m:'<div class="mock-input">📧 apna@email.com</div><div class="mock-btn mock-soft focus">❓ Password bhool gaye?</div><div class="mock-badge mb-ok">📨 Reset link bhej diya!</div>'},
+  {t:{hi:'6. कैमरे से गाड़ी अंदर करें',hg:'6. Camera se gaadi andar karo',en:'6. Check in with camera'},
+   d:{hi:'नीचे "➕ Andar" दबाएँ। फिर पीला "Camera se scan karo" दबाएँ और गाड़ी की प्लेट पीले बॉक्स के अंदर रखें।',hg:'Neeche "➕ Andar" dabao. Peela "Camera se scan karo" dabao aur plate peele box ke andar rakho.',en:'Tap "➕ Check in", then tap yellow "Live camera scan" and place the plate inside the yellow frame.'},
+   m:'<div class="mock-btn mock-go focus">🎥 Camera se scan karo</div><div class="mock-plate">DL 1R 1234</div><div class="mock-btn mock-ok">✅ Gaadi andar karo</div>'},
+  {t:{hi:'7. फ़ोटो लेकर या बोलकर लिखें',hg:'7. Photo ya mic se number daalo',en:'7. Photo scan or voice typing'},
+   d:{hi:'लाइव कैमरा न चले तो "📷 Photo lekar scan karo" दबाएँ, या नंबर प्लेट बॉक्स में 🎤 दबाकर बोलें, या ख़ुद टाइप करें।',hg:'Live camera na chale toh "📷 Photo" dabao, ya 🎤 dabakar bolo, ya haath se number likho.',en:'If live scan fails, tap "Photo scan", tap 🎤 to speak, or type the plate number.'},
+   m:'<div class="mock-btn mock-soft">📷 Photo lekar scan karo</div><div class="mock-grid"><div class="mock-plate">DL1R1234</div><div class="mock-btn mock-info focus">🎤 Bolo</div></div><div class="mock-btn mock-ok">✅ Gaadi andar karo</div>'},
+  {t:{hi:'8. स्टाफ़ का OK देखें',hg:'8. Staff ka OK dekho',en:'8. Wait for staff OK'},
+   d:{hi:'एंट्री के बाद पीला "🟡 Approval baaki" दिखेगा। घबराएँ नहीं — स्टाफ़ देखकर हरा "🟢 Andar hai" कर देगा।',hg:'Entry ke baad peela "🟡 Approval baaki" dikhega. Staff check karke hara "🟢 Andar hai" kar dega.',en:'Right after check-in it shows yellow "Waiting OK". Staff will confirm and turn it green.'},
    m:'<div class="mock-plate">DL 1R 1234</div><div class="mock-badge mb-wait">🟡 Approval baaki</div><div class="mock-badge mb-ok focus">🟢 Andar hai</div>'},
-  {t:{hi:'4. QR या UPI से पैसे दें',hg:'4. QR ya UPI se pay karo',en:'4. Pay with UPI or QR'},
-   d:{hi:'पीले बटन से सीधे UPI ऐप खुलेगा। या "QR dikhao" दबाकर किसी दूसरे फ़ोन से स्कैन करवाएँ।',hg:'Peele button se seedha UPI app khulega. Ya "QR dikhao" dabakar doosre phone se scan karwao.',en:'Tap the yellow button to open your UPI app, or tap "Show QR" to scan from another phone.'},
-   m:'<div class="mock-badge mb-due">💰 ₹50 baaki</div><div class="mock-btn mock-go focus">💳 UPI se ₹50 do</div><div class="mock-btn mock-info">📱 QR dikhao</div><div class="mock-btn mock-ok">💵 Maine cash de diya</div>'},
-  {t:{hi:'5. UPI के बाद UTR लिखें',hg:'5. UPI ke baad UTR daalo',en:'5. Submit 12-digit UTR'},
-   d:{hi:'UPI पेमेंट के बाद 12 अंकों का UTR नंबर नीचे वाले बॉक्स में लिखकर "UTR bhejo" दबाएँ।',hg:'UPI pay karne ke baad 12 number ka UTR neeche box me daal kar "UTR bhejo" dabao.',en:'After paying via UPI, enter the 12-digit UTR from your receipt and tap "Submit UTR".'},
-   m:'<div class="mock-input focus">🔢 412345678901</div><div class="mock-btn mock-go">✅ UTR bhejo</div>'},
-  {t:{hi:'6. बाहर जाते समय बटन दबाएँ',hg:'6. Gaadi le jaate waqt',en:'6. Request exit'},
-   d:{hi:'गाड़ी ले जानी हो तो पीला "Gaadi bahar le jaani hai" बटन दबाएँ। स्टाफ़ चेक करके बाहर भेज देगा।',hg:'Gaadi le jaani ho toh peela "Gaadi bahar le jaani hai" button dabao. Staff approve kar dega.',en:'When leaving, tap "Request exit". Staff will verify and check you out.'},
+  {t:{hi:'9. अपने UPI ऐप से पैसे दें',hg:'9. UPI app se pay karo',en:'9. Pay from your UPI app'},
+   d:{hi:'पैसे देने हों तो पीला "💳 UPI se ₹X do" बटन दबाएँ। आपका PhonePe, GPay या Paytm अपने-आप खुल जाएगा।',hg:'Paisa dena ho toh peela "💳 UPI se ₹X do" dabao. PhonePe, GPay ya Paytm seedha khul jayega.',en:'Tap yellow "Pay ₹X UPI" to open PhonePe, GPay or Paytm with the exact amount filled.'},
+   m:'<div class="mock-badge mb-due">💰 ₹50 baaki</div><div class="mock-btn mock-go focus">💳 UPI se ₹50 do</div><div class="mock-badge mb-ok">PhonePe · GPay · Paytm</div>'},
+  {t:{hi:'10. QR कोड से पैसे दें',hg:'10. QR code se pay karo',en:'10. Pay with QR code'},
+   d:{hi:'दूसरे के फ़ोन से पेमेंट करवाना हो तो नीला "📱 QR dikhao" दबाएँ। स्क्रीन पर QR आएगा — स्कैन करके पैसे दें।',hg:'Doosre phone se pay karwana ho toh neela "📱 QR dikhao" dabao. Scan karke pay karo.',en:'Need another phone to pay? Tap blue "Show QR" and let them scan the screen.'},
+   m:'<div class="mock-qr focus">▦▦▦<br>▦◻▦<br>₹50 QR</div><div class="mock-btn mock-soft">📋 Copy UPI</div>'},
+  {t:{hi:'11. कैश दिया तो यह दबाएँ',hg:'11. Cash diya toh ye dabao',en:'11. If you paid cash'},
+   d:{hi:'स्टाफ़ को नक़द पैसे दे दिए हों तो हरा "💵 Maine cash de diya" बटन दबा दें। स्टाफ़ देखकर Clear कर देगा।',hg:'Staff ko cash de diya ho toh hara "💵 Maine cash de diya" dabao. Staff verify karke Clear karega.',en:'If you handed cash to staff, tap green "I gave cash". Staff will mark it Clear.'},
+   m:'<div class="mock-btn mock-ok focus">💵 Maine cash de diya</div><div class="mock-badge mb-wait">⏳ Staff check karega</div>'},
+  {t:{hi:'12. UPI के बाद UTR लिखें',hg:'12. UPI ke baad UTR daalo',en:'12. Enter UTR after UPI'},
+   d:{hi:'UPI पेमेंट की रसीद पर 12 नंबर का UTR होता है। "🔢 UTR number daalo" खोलें, 12 नंबर लिखें, और "UTR bhejo" दबाएँ।',hg:'UPI receipt par 12 number ka UTR hota hai. Box khol kar 12 number likho aur "UTR bhejo" dabao.',en:'Open "Paid UPI? Enter UTR", type the 12-digit UTR number from your receipt, and tap Submit.'},
+   m:'<div class="mock-badge mb-ok">🔢 UPI kar diya? UTR</div><div class="mock-input focus">412345678901 (12 digit)</div><div class="mock-btn mock-go">✅ UTR bhejo</div>'},
+  {t:{hi:'13. गाड़ी बाहर ले जाने का बटन',hg:'13. Gaadi bahar le jaani hai',en:'13. Request exit'},
+   d:{hi:'गाड़ी ले जानी हो तो पीला "🚪 Gaadi bahar le jaani hai" दबाएँ। स्टाफ़ देखकर बाहर जाने देगा।',hg:'Gaadi le jaani ho toh peela "🚪 Gaadi bahar le jaani hai" dabao. Staff approve kar dega.',en:'When leaving, tap yellow "Request exit". Staff will confirm and let you out.'},
    m:'<div class="mock-plate">DL 1R 1234</div><div class="mock-badge mb-ok">✅ Clear</div><div class="mock-btn mock-go focus">🚪 Gaadi bahar le jaani hai</div>'},
-  {t:{hi:'7. बोलकर सुनने के लिए 🔊',hg:'7. Bolkar sunne ke liye 🔊',en:'7. Voice Read-Aloud 🔊'},
-   d:{hi:'हर गाड़ी कार्ड पर 🔊 बटन दबाने से ऐप नंबर, स्टेटस और बकाया पैसा बोलकर सुनाएगा।',hg:'Har gaadi card par 🔊 dabane se app number, status aur baaki paisa bolkar sunayega.',en:'Tap 🔊 on any card to hear the plate number, status, and amount due read aloud.'},
-   m:'<div class="mock-grid"><div class="mock-plate">DL 1R 1234</div><div class="mock-btn mock-info focus">🔊 Suno</div></div><div class="mock-badge mb-ok">🗣️ "DL 1 R 1 2 3 4 · Andar hai"</div>'}
+  {t:{hi:'14. कार्ड सुनें, अलर्ट और बाहर निकलें',hg:'14. Suno, Alerts aur Sign out',en:'14. Voice, Alerts & Sign out'},
+   d:{hi:'किसी भी कार्ड पर 🔊 दबाकर सब सुनें। "☰ Aur" में जाकर "🔔 Alerts chalu karo" या "🚪 Bahar niklo" दबाएँ।',hg:'Har card par 🔊 dabakar suno. "☰ Aur" me "🔔 Alerts chalu karo" aur "🚪 Sign out" milega.',en:'Tap 🔊 on any card to hear it. In "☰ More" turn on alerts or Sign out.'},
+   m:'<div class="mock-grid"><div class="mock-btn mock-info focus">🔊 Suno</div><div class="mock-btn mock-go">🔔 Alerts</div></div><div class="mock-btn mock-bad">🚪 Bahar niklo</div>'}
 ],
 staff:[
-  {t:{hi:'1. ऊपर के 3 बड़े नंबर देखें',hg:'1. Upar ke 3 bade counter',en:'1. Top 3 summary tiles'},
-   d:{hi:'"Andar hai" खड़ी गाड़ियाँ, "Check" बाकी काम, और "Baaki" कुल उधार दिखाता है। टैप करके फ़िल्टर करें।',hg:'"Andar hai" khadi gaadi, "Check" baaki kaam, aur "Baaki" kul udhaar dikhata hai. Tap karke filter karo.',en:'Tap "Parked", "Pending", or "Due" tiles to instantly filter matching vehicles.'},
-   m:'<div class="mock-grid"><div class="mock-btn mock-go focus">🚗 12 · Andar</div><div class="mock-btn mock-soft">⏳ 3 · Check</div></div><div class="mock-btn mock-soft">💰 ₹850 · Baaki</div>'},
-  {t:{hi:'2. कैमरा से स्कैन करें',hg:'2. Camera se scan karo',en:'2. Live plate scan'},
-   d:{hi:'पीला "Scan karo" दबाएँ और नंबर प्लेट को पीले बॉक्स के अंदर रखें। एंट्री अपने-आप OK हो जाएगी।',hg:'Peela "Scan karo" dabao aur plate peele box me rakho. Entry apne-aap mil jaayegi.',en:'Tap yellow "Scan" and hold the yellow frame over the plate to find and approve fast.'},
-   m:'<div class="mock-btn mock-go focus">📷 Scan karo</div><div class="mock-plate">DL 1R 1234</div>'},
-  {t:{hi:'3. नई गाड़ी अंदर करें',hg:'3. Nayi gaadi andar karo',en:'3. Add walk-in vehicle'},
-   d:{hi:'"➕ Gaadi andar" दबाएँ। सिर्फ़ आख़िरी 4 नंबर लिखने पर पुरानी गाड़ी का नाम और फ़ोन ख़ुद भर जाएगा।',hg:'"➕ Gaadi andar" dabao. Sirf aakhri 4 number likhne par naam aur phone khud bhar jaayega.',en:'Tap "➕ Check in". Type just the last 4 digits to auto-fill saved driver details.'},
-   m:'<div class="mock-input">🔢 1234</div><div class="mock-input">👤 Ramesh · 9876543210</div><div class="mock-btn mock-ok focus">✅ Gaadi andar karo</div>'},
-  {t:{hi:'4. ड्राइवर की एंट्री OK करें',hg:'4. Driver ki entry OK karo',en:'4. Approve driver entry'},
-   d:{hi:'गाड़ी सामने खड़ी हो तो हरा "OK" दबाएँ। नहीं खड़ी है तो लाल "Nahi hai" दबाएँ।',hg:'Gaadi saamne khadi ho toh hara "OK" dabao. Nahi hai toh laal "Nahi hai" dabao.',en:'If the rickshaw is present tap green "OK", otherwise tap red "Reject".'},
+  {t:{hi:'1. भाषा और आवाज़ (🔊)',hg:'1. Bhasha aur Awaaz (🔊)',en:'1. Language & Voice (🔊)'},
+   d:{hi:'सबसे ऊपर "🌐 भाषा" से अपनी भाषा चुनें। 🔇 दबाकर बोलकर अलर्ट सुनना चालू या बंद करें।',hg:'Sabse upar "🌐 भाषा" se bhasha chuno. 🔇 dabakar bolkar alert sunna ON/OFF karo.',en:'Pick your language at the top right and tap 🔇 to turn spoken alerts ON or OFF.'},
+   m:'<div class="mock-grid"><div class="mock-btn mock-info focus">🔊 ON</div><div class="mock-btn mock-go">🌐 भाषा ▾</div></div>'},
+  {t:{hi:'2. ऊपर के 3 बड़े नंबर (फ़िल्टर)',hg:'2. Upar ke 3 bade counter',en:'2. Top 3 filter tiles'},
+   d:{hi:'"Andar hai" में खड़ी गाड़ियाँ, "Check" में बाकी काम, और "Baaki" में उधार दिखता है। दबाते ही वही गाड़ियाँ खुलेंगी।',hg:'"Andar hai" khadi gaadi, "Check" baaki kaam, aur "Baaki" udhaar dikhata hai. Tap karke filter karo.',en:'Tap "Parked", "Pending", or "Due" to jump straight to those vehicles.'},
+   m:'<div class="mock-grid3"><div class="mock-btn mock-go focus">🚗 12<br>Andar</div><div class="mock-btn mock-soft">⏳ 3<br>Check</div><div class="mock-btn mock-soft">₹850<br>Baaki</div></div>'},
+  {t:{hi:'3. कैमरा से स्कैन करके OK करें',hg:'3. Camera se scan & OK',en:'3. Live scan & approve'},
+   d:{hi:'पीला "📷 Scan karo" दबाएँ। प्लेट पीले बॉक्स में रखें — अपने-आप मिल जाएगी। रात में "🔦 Light" दबाएँ।',hg:'Peela "📷 Scan karo" dabao. Plate peele box me rakho — apne-aap mil jaayegi. Raat me "🔦 Light" dabao.',en:'Tap yellow "Scan" and aim at the plate. Use "🔦 Light" at night for the torch.'},
+   m:'<div class="mock-btn mock-go focus">📷 Scan karo</div><div class="mock-grid"><div class="mock-btn mock-soft">🔦 Light</div><div class="mock-btn mock-bad">❌ Band</div></div>'},
+  {t:{hi:'4. नई गाड़ी अंदर करें (Walk-in)',hg:'4. Nayi gaadi andar karo',en:'4. Check in walk-in'},
+   d:{hi:'हरा "➕ Gaadi andar" दबाएँ। प्लेट स्कैन करें या लिखें, नाम और फ़ोन डालें (🎤 बोलकर भी), फिर हरा बटन दबाएँ।',hg:'Hara "➕ Gaadi andar" dabao. Number, naam aur phone dalo (🎤 se bolkar bhi), phir hara button dabao.',en:'Tap green "➕ Check in", enter plate, driver name and phone (or use 🎤 mic), then save.'},
+   m:'<div class="mock-input">🔢 DL1R1234 🎤</div><div class="mock-input">👤 Ramesh · 📱 9876543210</div><div class="mock-btn mock-ok focus">✅ Gaadi andar karo</div>'},
+  {t:{hi:'5. सिर्फ़ आख़िरी 4 नंबर लिखें',hg:'5. Aakhri 4 number magic',en:'5. Last 4 digits auto-fill'},
+   d:{hi:'पुरानी गाड़ी आए तो पूरा नंबर मत लिखो! बस आख़िरी 4 नंबर (जैसे 1234) लिखो — नाम और फ़ोन ख़ुद भर जाएगा।',hg:'Purani gaadi aaye toh sirf aakhri 4 number (1234) likho — naam aur phone khud bhar jayega!',en:'For returning vehicles, type just the last 4 digits (like 1234) to auto-fill saved details.'},
+   m:'<div class="mock-input focus">1234</div><div class="mock-badge mb-ok">✅ DL1R1234 · Ramesh bhar gaya!</div>'},
+  {t:{hi:'6. रोज़ वाली गाड़ी (1 टैप एंट्री)',hg:'6. Roz wali gaadi',en:'6. Regular vehicles list'},
+   d:{hi:'"➕ Andar" के नीचे "🔁 Roz wali gaadi → List dikhao" दबाएँ। जो रोज़ आती हैं वे सामने आ जाएँगी — बस हरा बटन दबाएँ।',hg:'"➕ Andar" ke neeche "🔁 Roz wali gaadi → List dikhao" dabao. Ek tap me check-in karo!',en:'Open "Regular vehicles → Show list" under Check in to add daily autos in one tap.'},
+   m:'<div class="mock-plate">DL 1R 1234</div><div class="mock-btn mock-ok focus">✅ Andar karo</div>'},
+  {t:{hi:'7. ड्राइवर की एंट्री OK या Nahi hai',hg:'7. Driver entry OK karo',en:'7. Approve driver entry'},
+   d:{hi:'पीला "Approval baaki" दिखे और गाड़ी सामने खड़ी हो तो हरा "✅ OK" दबाएँ। गाड़ी नहीं है तो लाल "❌ Nahi hai" दबाएँ।',hg:'Gaadi saamne khadi ho toh hara "✅ OK" dabao. Nahi khadi hai toh laal "❌ Nahi hai" dabao.',en:'If the vehicle is present tap green "OK", otherwise tap red "Reject".'},
    m:'<div class="mock-badge mb-wait">🟡 Approval baaki</div><div class="mock-grid"><div class="mock-btn mock-ok focus">✅ OK</div><div class="mock-btn mock-bad">❌ Nahi hai</div></div>'},
-  {t:{hi:'5. Cash, UPI या QR से पैसे लें',hg:'5. Cash, UPI ya QR se paisa lo',en:'5. Take Cash, UPI or QR'},
-   d:{hi:'नक़द पर "Cash mila", सीधे UPI पर "UPI mila" दबाएँ। या "QR se paisa lo" से ड्राइवर को स्कैन करवाएँ।',hg:'Cash par "Cash mila", direct UPI par "UPI mila" dabao. Ya "QR se paisa lo" se driver ko scan karwao.',en:'Tap "Cash got" or "UPI got", or tap "Show QR" so the driver can scan your screen.'},
-   m:'<div class="mock-grid"><div class="mock-btn mock-ok">💵 Cash ₹50</div><div class="mock-btn mock-go">💳 UPI ₹50</div></div><div class="mock-btn mock-info focus">📱 QR se paisa lo</div>'},
-  {t:{hi:'6. ड्राइवर का भेजा UPI चेक करें',hg:'6. Driver ka UPI check karo',en:'6. Verify pending payment'},
-   d:{hi:'पहले अपने बैंक/UPI ऐप में UTR मिलाएँ। पैसे आ गए हों तो "₹X Mila", वरना "Nahi mila" दबाएँ।',hg:'Pehle bank/UPI app me UTR milao. Paisa aaya ho toh "₹X Mila", warna "Nahi mila" dabao.',en:'Check your bank/UPI app first. Tap green "Got ₹X" if received, or red "Decline".'},
+  {t:{hi:'8. Cash ya seedha UPI lena',hg:'8. Cash ya UPI mila',en:'8. Collect Cash or UPI'},
+   d:{hi:'नक़द पैसे मिले तो हरा "💵 Cash mila", सीधे PhonePe/GPay पर आए तो पीला "💳 UPI mila" दबाएँ। हिसाब अलग-अलग जुड़ेगा।',hg:'Cash mile toh hara "💵 Cash mila", seedhe UPI aaye toh peela "💳 UPI mila" dabao. Hisaab alag rahega.',en:'Tap green "Cash got" for cash, or yellow "UPI got" for direct UPI so reports stay exact.'},
+   m:'<div class="mock-grid"><div class="mock-btn mock-ok focus">💵 Cash ₹50</div><div class="mock-btn mock-go">💳 UPI ₹50</div></div>'},
+  {t:{hi:'9. QR कोड दिखाकर पैसे लें',hg:'9. QR se paisa lo',en:'9. Collect with QR'},
+   d:{hi:'नीला "📱 QR se paisa lo" दबाएँ। ड्राइवर आपका स्क्रीन स्कैन करेगा। पैसे आते ही अंदर वाला "💳 UPI mila" दबा दें।',hg:'Neela "📱 QR se paisa lo" dabao. Driver scan karega. Paisa aate hi "💳 UPI mila" dabao.',en:'Tap blue "Show QR to collect". Once paid, tap "UPI got ₹X" right below the QR.'},
+   m:'<div class="mock-qr">▦▦▦<br>▦◻▦<br>₹50 QR</div><div class="mock-btn mock-ok focus">💳 UPI mila ₹50</div>'},
+  {t:{hi:'10. ड्राइवर का भेजा UTR चेक करें',hg:'10. Driver ka UPI check karo',en:'10. Verify pending payment'},
+   d:{hi:'पहले अपने बैंक/UPI ऐप में UTR और पैसा देखें। सही मिले तो हरा "✅ ₹X Mila", वरना लाल "❌ Nahi mila" दबाएँ।',hg:'Pehle bank/UPI app me UTR aur paisa dekho. Mila ho toh "✅ ₹X Mila", warna "❌ Nahi mila" dabao.',en:'Check your bank/UPI app first. Tap green "Got ₹X" if received, or red "Decline".'},
    m:'<div class="mock-badge mb-wait">⏳ UPI ₹50 · UTR 412345678901</div><div class="mock-grid"><div class="mock-btn mock-ok focus">✅ ₹50 Mila</div><div class="mock-btn mock-bad">❌ Nahi mila</div></div>'},
-  {t:{hi:'7. रात की गिनती और कॉल',hg:'7. Raat ki ginti aur Call',en:'7. Night count & Call'},
-   d:{hi:'"🌙 Raat ki ginti" से खड़ी गाड़ियाँ गिनें। किसी को याद दिलाने के लिए Call, WhatsApp या SMS दबाएँ।',hg:'"Raat ki ginti" se khadi gaadi gino. Yaad dilane ke liye Call, WhatsApp ya SMS dabao.',en:'Use Night count to check parked autos, and tap Call/WhatsApp/SMS for reminders.'},
-   m:'<div class="mock-btn mock-soft focus">🌙 Raat ki ginti: 10/12 mili</div><div class="mock-grid"><div class="mock-btn mock-info">📞 Call</div><div class="mock-btn mock-ok">💬 WhatsApp</div></div>'}
+  {t:{hi:'11. गाड़ी बाहर भेजें या रोकें',hg:'11. Bahar bhejo ya Roko',en:'11. Check out or Hold'},
+   d:{hi:'गाड़ी जाए तो "🚪 Bahar bhejo" दबाएँ। ड्राइवर ने रिक्वेस्ट भेजी हो तो हरा "✅ Bahar OK" या लाल "❌ Roko" दबाएँ।',hg:'Gaadi jaaye toh "🚪 Bahar bhejo" dabao. Request aaye toh "✅ Bahar OK" ya "❌ Roko" dabao.',en:'Tap "Check out" when leaving, or "Exit OK" / "Hold" on driver requests.'},
+   m:'<div class="mock-badge mb-wait">🚪 Driver bahar jaana chahta hai</div><div class="mock-grid"><div class="mock-btn mock-ok focus">✅ Bahar OK</div><div class="mock-btn mock-bad">❌ Roko</div></div>'},
+  {t:{hi:'12. Call, WhatsApp और SMS',hg:'12. Call, WhatsApp, SMS',en:'12. Call, WhatsApp & SMS'},
+   d:{hi:'किसी भी ड्राइवर कार्ड के नीचे से सीधे फ़ोन कॉल करें, WhatsApp पर पेमेंट लिंक भेजें, या SMS करें।',hg:'Card ke neeche se 1 tap me Call, WhatsApp (payment link ke saath) ya SMS bhejo.',en:'Use the 3 buttons at the bottom of any card to Call, send WhatsApp link, or SMS.'},
+   m:'<div class="mock-grid3"><div class="mock-btn mock-info">📞 Call</div><div class="mock-btn mock-ok focus">💬 WA</div><div class="mock-btn mock-soft">✉️ SMS</div></div>'},
+  {t:{hi:'13. सबको एक साथ रिमाइंडर',hg:'13. Sabko reminder & jama',en:'13. Bulk reminders & pay'},
+   d:{hi:'ऊपर "📢 Sabko reminder" खोलें। हर उधार वाले ड्राइवर का कुल बकाया दिखेगा — एक साथ WA भेजो या Cash/UPI जमा करो।',hg:'"📢 Sabko reminder" kholo. Total baaki ek jagah dikhega — WA bhejo ya ek saath Cash/UPI jama karo.',en:'Open "Remind all" to see each driver’s total dues and remind or mark all paid at once.'},
+   m:'<div class="mock-btn mock-go focus">📢 Sabko reminder (3 · ₹450)</div><div class="mock-grid"><div class="mock-btn mock-ok">💵 ₹150 Cash</div><div class="mock-btn mock-go">💳 ₹150 UPI</div></div>'},
+  {t:{hi:'14. रात की गिनती',hg:'14. Raat ki ginti',en:'14. Night count'},
+   d:{hi:'"🌙 Raat ki ginti" खोलें। एक-एक खड़ी गाड़ी देखकर "✅ Mili" दबाएँ। बाकी लिस्ट WhatsApp पर भेज सकते हैं।',hg:'"🌙 Raat ki ginti" kholo. Khadi gaadi dekh kar "✅ Mili" dabao. Baaki list WA par bhejo.',en:'Open "Night count", tap "Found" for each parked auto, and share missing list on WhatsApp.'},
+   m:'<div class="mock-btn mock-soft">🌙 Raat ki ginti: 10/12 mili</div><div class="mock-btn mock-ok focus">✅ Mili</div>'},
+  {t:{hi:'15. खोजें और पुरानी हिस्ट्री',hg:'15. Search & History',en:'15. Search & Full history'},
+   d:{hi:'🔍 बॉक्स में आख़िरी 4 नंबर, नाम या फ़ोन लिखें (या 🎤 बोलें)। परमिशन ON हो तो "🕘 Purani history" भी देख सकते हैं।',hg:'🔍 box me 4 number, naam ya phone likho (ya 🎤 bolo). Permission ho toh "🕘 Purani history" dabao.',en:'Type or speak last 4 digits, name or phone. If allowed, tap "Full history" for past visits.'},
+   m:'<div class="mock-grid"><div class="mock-input focus">🔍 1234</div><div class="mock-btn mock-info">🎤</div></div><div class="mock-btn mock-soft">🕘 Purani history</div>'},
+  {t:{hi:'16. दिन का हिसाब (अगर परमिशन हो)',hg:'16. Din ka hisaab',en:'16. Daily summary'},
+   d:{hi:'अगर "📊 Hisaab" दिखे तो उसमें "☀️ Din ka hisaab → Hisaab banao" दबाकर WhatsApp पर मालिक को भेजें।',hg:'Agar "📊 Hisaab" dikhe toh "☀️ Din ka hisaab" banakar maalik ko WhatsApp par bhejo.',en:'If you have access to "Reports", generate the noon-to-noon summary and share on WhatsApp.'},
+   m:'<div class="mock-btn mock-soft">☀️ Din ka hisaab</div><div class="mock-btn mock-ok focus">💬 WhatsApp par bhejo</div>'},
+  {t:{hi:'17. अलर्ट सेटिंग और साइन आउट',hg:'17. Alerts aur Sign out',en:'17. Alerts & Sign out'},
+   d:{hi:'"☰ Aur" में जाकर अलर्ट, बीप, वाइब्रेट या बोलकर बताना ON/OFF करें। काम पूरा हो तो "🚪 Bahar niklo" दबाएँ।',hg:'"☰ Aur" me alert, beep, vibrate aur bolna ON/OFF karo. Zaroorat ho toh "🚪 Sign out" dabao.',en:'In "☰ More" customize sound, vibrate, voice alerts, or sign out.'},
+   m:'<div class="mock-btn mock-go focus">🔔 Awaaz aur Alert</div><div class="mock-btn mock-bad">🚪 Bahar niklo</div>'}
 ],
 admin:[
-  {t:{hi:'1. पहले फ़ीस और UPI सेट करें',hg:'1. Pehle Fee aur UPI save karo',en:'1. Set Daily Fee & UPI ID'},
-   d:{hi:'"☰ Aur → Fee aur UPI Setting" में रोज़ का किराया और अपनी UPI ID सेव करें।',hg:'"☰ Aur → Fee aur UPI Setting" me roz ka rent aur UPI ID save karo.',en:'Go to "☰ More → Fee & UPI settings" to save the daily rate and UPI ID.'},
-   m:'<div class="mock-input">💰 ₹50</div><div class="mock-input">💳 autopark@ybl</div><div class="mock-btn mock-ok focus">✅ Setting save karo</div>'},
-  {t:{hi:'2. गेट के लिए QR पोस्टर निकालें',hg:'2. Gate ke liye QR poster',en:'2. Printable Stand QR Poster'},
-   d:{hi:'Settings के नीचे "🖨️ Stand QR poster" दबाएँ और प्रिंट करके पार्किंग गेट पर चिपका दें।',hg:'Settings ke neeche "Stand QR poster" dabao aur print karke parking gate par laga do.',en:'Tap "Stand QR poster" to print or screenshot a gate payment QR code.'},
-   m:'<div class="mock-qr">▦▦▦<br>▦◻▦<br>UPI QR</div><div class="mock-btn mock-go focus">🖨️ Stand QR poster</div>'},
-  {t:{hi:'3. स्टाफ़ जोड़ें और हटाएँ',hg:'3. Staff jodo aur hatao',en:'3. Manage staff'},
-   d:{hi:'"👥 Staff sambhalo" में फ़ोन नंबर डालकर किसी भी अकाउंट को स्टाफ़ बनाएँ या हिस्ट्री परमिशन दें।',hg:'"Staff sambhalo" me phone number daal kar staff banao ya history permission ON/OFF karo.',en:'Add staff by 10-digit phone number and toggle their History permission ON or OFF.'},
-   m:'<div class="mock-input">📱 9876543210</div><div class="mock-btn mock-ok focus">✅ Staff banao</div><div class="mock-grid"><div class="mock-btn mock-soft">History: ON</div><div class="mock-btn mock-bad">Hatao</div></div>'},
-  {t:{hi:'4. गाड़ी को ड्राइवर से जोड़ें',hg:'4. Gaadi ko driver se jodo',en:'4. Link vehicle to driver'},
-   d:{hi:'अगर स्टाफ़ ने गाड़ी जोड़ी थी तो "🔗 Jodo" से उसे ड्राइवर के अपने अकाउंट से लिंक करें।',hg:'Agar staff ne gaadi add ki thi toh "Jodo" se use driver ke account se link karo.',en:'Transfer a staff-entered rickshaw to the driver’s own account using "Link vehicle".'},
+  {t:{hi:'1. पहले फ़ीस और UPI ID सेव करें',hg:'1. Pehle Fee aur UPI save karo',en:'1. Set Daily Fee & UPI ID'},
+   d:{hi:'सबसे ज़रूरी काम: "☰ Aur → ⚙️ Fee aur UPI Setting" में रोज़ का किराया और सही UPI ID (जैसे naam@ybl) सेव करें।',hg:'Sabse pehle "☰ Aur → Fee aur UPI Setting" me roz ka rent aur UPI ID (naam@ybl) save karo.',en:'First open "☰ More → Fee & UPI settings" to save the daily fee and a valid UPI ID.'},
+   m:'<div class="mock-input">💰 ₹50</div><div class="mock-input">💳 naam@ybl</div><div class="mock-btn mock-ok focus">✅ Setting save karo</div>'},
+  {t:{hi:'2. गेट के लिए QR पोस्टर निकालें',hg:'2. Gate QR poster',en:'2. Printable Stand QR Poster'},
+   d:{hi:'Settings में "🖨️ Stand QR poster" दबाएँ। इसे प्रिंट या PDF/स्क्रीनशॉट करके पार्किंग गेट पर लगा दें।',hg:'Settings me "🖨️ Stand QR poster" dabao aur print/screenshot karke gate par laga do.',en:'Tap "Stand QR poster" in Settings to print or save a gate payment QR code.'},
+   m:'<div class="mock-qr">▦▦▦<br>▦◻▦<br>AutoPark QR</div><div class="mock-btn mock-go focus">🖨️ Stand QR poster</div>'},
+  {t:{hi:'3. नया स्टाफ़ बनाएँ',hg:'3. Naya staff banao',en:'3. Add new staff'},
+   d:{hi:'पहले वह व्यक्ति ऐप में अपना अकाउंट बनाए। फिर "👥 Staff sambhalo" में उसका 10 नंबर डालकर "✅ Staff banao" दबाएँ।',hg:'Pehle woh aadmi apna account banaye. Phir "👥 Staff sambhalo" me phone daal kar "✅ Staff banao" dabao.',en:'Have them create an account first. Then enter their 10-digit phone under "Manage staff".'},
+   m:'<div class="mock-input">📱 9876543210</div><div class="mock-btn mock-ok focus">✅ Staff banao</div>'},
+  {t:{hi:'4. हिस्ट्री परमिशन और स्टाफ़ हटाना',hg:'4. History ON/OFF & Hatao',en:'4. Permissions & remove staff'},
+   d:{hi:'स्टाफ़ के नाम के नीचे "History: ON/OFF" से रिपोर्ट देखने की इजाज़त दें, या लाल "Hatao" से स्टाफ़ हटाएँ।',hg:'"History: ON/OFF" se report ki permission do, ya laal "Hatao" se staff hatao.',en:'Toggle "History: ON/OFF" per staff member, or tap red "Remove" to revoke access.'},
+   m:'<div class="mock-badge mb-ok">👤 Raju · 9876543210</div><div class="mock-grid"><div class="mock-btn mock-ok focus">History: ON</div><div class="mock-btn mock-bad">Hatao</div></div>'},
+  {t:{hi:'5. गाड़ी को ड्राइवर से जोड़ें',hg:'5. Gaadi ko driver se jodo',en:'5. Link vehicle to driver'},
+   d:{hi:'अगर स्टाफ़ ने गाड़ी जोड़ी थी तो "🔗 Gaadi ko driver se jodo" में पूरा नंबर और ड्राइवर फ़ोन लिखकर "Jodo" दबाएँ।',hg:'Staff wali gaadi ko driver ke account se jodne ke liye poora number aur driver phone likh kar "Jodo" dabao.',en:'Transfer a staff-entered vehicle to the driver’s own account using "Link vehicle".'},
    m:'<div class="mock-plate">DL 1R 1234</div><div class="mock-input">📱 Driver phone</div><div class="mock-btn mock-go focus">🔗 Jodo</div>'},
-  {t:{hi:'5. रोज़ का हिसाब और शिफ़्ट हैंडओवर',hg:'5. Hisaab aur Shift handover',en:'5. Reports & Shift handover'},
-   d:{hi:'"📊 Hisaab" में Cash और UPI अलग-अलग दिखते हैं। "Shift handover" में तारीख़ चुनकर स्टाफ़ से कैश मिलाएँ।',hg:'"Hisaab" me Cash aur UPI alag dikhte hain. "Shift handover" me date chun kar cash milao.',en:'See Cash vs UPI separately in Reports. Pick any date in Shift handover to reconcile staff cash.'},
-   m:'<div class="mock-btn mock-soft">Cash ₹600 · UPI ₹400</div><div class="mock-btn mock-ok focus">🤝 Shift handover</div>'},
-  {t:{hi:'6. CSV बैकअप और पुराने रिकॉर्ड',hg:'6. CSV backup aur cleanup',en:'6. CSV backup & cleanup'},
-   d:{hi:'महीने में एक बार "Download CSV" से बैकअप ज़रूर लें। उसके बाद ही पुराने बंद रिकॉर्ड हटाएँ।',hg:'Mahine me ek baar "Download CSV" se backup lo. Uske baad hi purane band records hatao.',en:'Download a CSV backup monthly before deleting old closed records.'},
-   m:'<div class="mock-btn mock-go focus">📥 Download CSV</div><div class="mock-btn mock-bad">🗑️ Purane records hatao</div>'}
+  {t:{hi:'6. Cash, UPI और QR (Staff जैसे काम)',hg:'6. Cash, UPI aur QR lo',en:'6. Collect Cash, UPI or QR'},
+   d:{hi:'मालिक भी स्टाफ़ वाले सारे काम कर सकता है: Scan, Approve, Cash mila, UPI mila, QR se paisa lo, aur Verify!',hg:'Maalik bhi staff wale saare kaam kar sakta hai: Scan, Approve, Cash, UPI, QR aur Verify!',en:'Admin can also do every staff task: Scan, Approve, Cash, UPI, QR and Verify payments.'},
+   m:'<div class="mock-grid"><div class="mock-btn mock-ok">💵 Cash ₹50</div><div class="mock-btn mock-go">💳 UPI ₹50</div></div><div class="mock-btn mock-info focus">📱 QR se paisa lo</div>'},
+  {t:{hi:'7. रात की गिनती और सबको रिमाइंडर',hg:'7. Raat ki ginti & Reminder',en:'7. Night count & Reminders'},
+   d:{hi:'होम स्क्रीन पर "🌙 Raat ki ginti" से खड़ी गाड़ियाँ गिनें और "📢 Sabko reminder" से सबका बकाया एक जगह देखें।',hg:'Home par "🌙 Raat ki ginti" se ginti karo aur "📢 Sabko reminder" se kul udhaar dekho.',en:'Use Night count and Remind all on the Home screen to track every vehicle and due.'},
+   m:'<div class="mock-btn mock-soft">🌙 Raat ki ginti</div><div class="mock-btn mock-go focus">📢 Sabko reminder</div>'},
+  {t:{hi:'8. हिसाब और रिपोर्ट (Aaj / 7 / 30 दिन)',hg:'8. Hisaab & Report dekho',en:'8. View Reports'},
+   d:{hi:'नीचे "📊 Hisaab" दबाएँ। Aaj, 7 din, 30 din, Is mahine या Pichle mahine दबाकर Cash और UPI अलग-अलग देखें।',hg:'Neeche "📊 Hisaab" dabao. Aaj, 7 din, 30 din ya Mahina dabakar Cash aur UPI alag dekho.',en:'Tap "📊 Reports" to see Entries, Exits, Cash and UPI for any preset period.'},
+   m:'<div class="mock-grid"><div class="mock-btn mock-go focus">Aaj</div><div class="mock-btn mock-soft">7 din</div></div><div class="mock-badge mb-ok">Cash ₹600 · UPI ₹400</div>'},
+  {t:{hi:'9. अपनी तारीख़ और ईमेल रिपोर्ट',hg:'9. Custom date & Email',en:'9. Custom dates & Email'},
+   d:{hi:'Date se/tak चुनकर "🔍 Is date ka hisaab" दबाएँ। रिपोर्ट को "📧 Email bhejo" से अपने ईमेल पर भी भेज सकते हैं।',hg:'Date se/tak chuno aur "Is date ka hisaab" dabao. "📧 Email bhejo" se email par bhi save karo.',en:'Pick From/To dates (up to 31 days) and tap "Email summary" to save a copy.'},
+   m:'<div class="mock-input">📅 01/01 → 31/01</div><div class="mock-btn mock-go focus">🔍 Is date ka hisaab</div><div class="mock-btn mock-info">📧 Email bhejo</div>'},
+  {t:{hi:'10. दिन का हिसाब (दोपहर से दोपहर)',hg:'10. Din ka hisaab (WhatsApp)',en:'10. Daily summary (WhatsApp)'},
+   d:{hi:'"☀️ Din ka hisaab → Hisaab banao" दबाएँ। आज की कुल गाड़ियाँ, Cash, UPI और बकाया WhatsApp पर शेयर करें।',hg:'"☀️ Din ka hisaab" banakar WhatsApp par partner/khud ko bhej do.',en:'Generate the noon-to-noon daily summary and share it straight to WhatsApp.'},
+   m:'<div class="mock-btn mock-soft">☀️ Din ka hisaab</div><div class="mock-btn mock-ok focus">💬 WhatsApp par bhejo</div>'},
+  {t:{hi:'11. शिफ़्ट हैंडओवर (कैश मिलाएँ)',hg:'11. Shift handover',en:'11. Shift handover'},
+   d:{hi:'"🤝 Shift handover" में कोई भी तारीख़ चुनें। देखें किस स्टाफ़ ने कितना कैश लिया, और जमा किया कैश लिखकर Save करें।',hg:'"🤝 Shift handover" me date chuno. Dekho kis staff ne kitna cash liya, aur jama cash Save karo.',en:'Pick any date in Shift handover to compare each staff member’s collected cash vs handed over.'},
+   m:'<div class="mock-badge mb-due">⚠️ ₹100 kam</div><div class="mock-input">Jama kiya cash ₹500</div><div class="mock-btn mock-ok focus">✅ Save</div>'},
+  {t:{hi:'12. हर महीने CSV बैकअप लें',hg:'12. Download CSV backup',en:'12. Monthly CSV backup'},
+   d:{hi:'"📥 Download CSV" दबाकर पूरा हिसाब Excel फ़ाइल में सेव करें। 30 दिन तक बैकअप न होने पर ऐप याद दिलाएगा।',hg:'"📥 Download CSV" dabakar Excel file me backup lo. 30 din me app khud yaad dilayega.',en:'Tap "Download CSV" monthly to save a full backup spreadsheet.'},
+   m:'<div class="mock-btn mock-go focus">📥 Download CSV</div><div class="mock-badge mb-ok">📊 Excel Backup Saved</div>'},
+  {t:{hi:'13. पुराने बंद रिकॉर्ड साफ़ करें',hg:'13. Purane records saaf karo',en:'13. Clean up old records'},
+   d:{hi:'पहले CSV बैकअप ले लें! फिर 12, 6 या 3 महीने चुनकर ही लाल "🗑️ Purane records hatao" दबाएँ। उधार वाले रिकॉर्ड कभी नहीं डिलीट होंगे।',hg:'Pehle CSV backup lo! Phir 12/6/3 mahine chun kar purane clear records hatao. Baaki udhaar safe rehta hai.',en:'Take a CSV backup first! Only closed, fully-paid records older than your choice are deleted.'},
+   m:'<div class="mock-input">12 mahine se purane ▾</div><div class="mock-btn mock-bad focus">🗑️ Purane records hatao</div>'},
+  {t:{hi:'14. पासवर्ड, अलर्ट और बाहर निकलें',hg:'14. Password, Alerts & Sign out',en:'14. Password, Alerts & Sign out'},
+   d:{hi:'"☰ Aur" में अपना ईमेल, आवाज़/अलर्ट सेटिंग, और लाल "🚪 Bahar niklo (Sign out)" बटन मिलेगा।',hg:'"☰ Aur" me email, awaaz/alert setting aur "🚪 Sign out" milega.',en:'Check your login email, customize alerts, or sign out under "☰ More".'},
+   m:'<div class="mock-btn mock-go focus">🔔 Awaaz aur Alert</div><div class="mock-btn mock-bad">🚪 Bahar niklo</div>'}
 ]
 };
 const q=new URLSearchParams(location.search);
@@ -145,45 +224,64 @@ let idx=0,playing=false,timer=null;
 const $=id=>document.getElementById(id);
 $('role').value=role;$('lang').value=lang;
 const UI={
-  hi:{prev:'⏮ पिछला',next:'अगला ⏭',play:'▶ चलाओ',pause:'⏸ रोको',hdr:'AutoPark गाइड'},
-  hg:{prev:'⏮ Pichla',next:'Agla ⏭',play:'▶ Chalao',pause:'⏸ Roko',hdr:'AutoPark Guide'},
-  en:{prev:'⏮ Back',next:'Next ⏭',play:'▶ Play',pause:'⏸ Pause',hdr:'AutoPark Guide'}
+  hi:{prev:'⏮ पिछला',next:'अगला ⏭',play:'▶ चलाओ',pause:'⏸ रोको',hdr:'AutoPark गाइड',replay:'🔊 फिर से सुनें',tip:'धीरे-धीरे सुनें • नीचे किसी भी नंबर पर दबाकर सीधे देखें',back:'← ऐप'},
+  hg:{prev:'⏮ Pichla',next:'Agla ⏭',play:'▶ Chalao',pause:'⏸ Roko',hdr:'AutoPark Guide',replay:'🔊 Phir se suno',tip:'Dheere-dheere suno • Neeche number dabakar seedha dekho',back:'← App'},
+  en:{prev:'⏮ Back',next:'Next ⏭',play:'▶ Play',pause:'⏸ Pause',hdr:'AutoPark Guide',replay:'🔊 Listen again',tip:'Listen slowly • Tap any step number below to jump',back:'← App'}
 };
 function stopSpeak(){clearTimeout(timer);timer=null;try{window.speechSynthesis?.cancel()}catch(e){}}
-function speakStep(){
-  stopSpeak();
-  const s=STEPS[role][idx],txt=s.t[lang]+'. '+s.d[lang];
-  if(!playing)return;
-  if(typeof window.speechSynthesis!=='undefined'&&typeof SpeechSynthesisUtterance!=='undefined'){
-    try{
-      const u=new SpeechSynthesisUtterance(txt);
-      u.lang=lang==='en'?'en-IN':'hi-IN';u.rate=.92;
-      let done=false;
-      const next=()=>{if(done)return;done=true;if(!playing)return;timer=setTimeout(()=>{if(idx<STEPS[role].length-1){idx++;render();speakStep()}else{playing=false;render()}},900)};
-      u.onend=next;u.onerror=next;
-      window.speechSynthesis.speak(u);
-      timer=setTimeout(next,14000);
-      return;
-    }catch(e){}
+function speakOnce(text,onDone){
+  if(typeof window.speechSynthesis==='undefined'||typeof SpeechSynthesisUtterance==='undefined'){
+    if(onDone)timer=setTimeout(onDone,6000);
+    return;
   }
-  timer=setTimeout(()=>{if(!playing)return;if(idx<STEPS[role].length-1){idx++;render();speakStep()}else{playing=false;render()}},5500);
+  try{
+    window.speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text.replace(/[₹]/g,' rupaye ').replace(/[^\p{L}\p{N}\s.,-]/gu,' '));
+    u.lang=lang==='en'?'en-IN':'hi-IN';u.rate=.86;
+    let done=false;
+    const fin=()=>{if(done)return;done=true;if(onDone)onDone()};
+    u.onend=fin;u.onerror=fin;
+    window.speechSynthesis.speak(u);
+    if(onDone)timer=setTimeout(fin,18000);
+  }catch(e){if(onDone)timer=setTimeout(onDone,6000)}
+}
+function playStep(){
+  stopSpeak();
+  if(!playing)return;
+  const list=STEPS[role],s=list[idx];
+  speakOnce(s.t[lang]+'. '+s.d[lang],()=>{
+    if(!playing)return;
+    timer=setTimeout(()=>{
+      if(!playing)return;
+      if(idx<list.length-1){idx++;render();playStep()}
+      else{playing=false;render()}
+    },900);
+  });
 }
 function render(){
   const list=STEPS[role],s=list[idx],ui=UI[lang];
   $('hdr').textContent=ui.hdr;
+  $('backbtn').textContent=ui.back;
   $('prev').textContent=ui.prev;$('prev').disabled=idx===0;
   $('next').textContent=ui.next;$('next').disabled=idx===list.length-1;
   $('play').textContent=playing?ui.pause:ui.play;
   $('pf').style.width=((idx+1)/list.length*100)+'%';
-  $('stage').innerHTML=`<div class="stepnum">${idx+1} / ${list.length}</div><div class="title">${s.t[lang]}</div><div class="phone"><div class="screen">${s.m}</div></div><div class="desc">${s.d[lang]}</div>`;
+  $('stage').innerHTML=
+    `<div class="stepnum">${idx+1} / ${list.length}</div>`+
+    `<div class="title">${s.t[lang]}</div>`+
+    `<div class="phone"><div class="screen">${s.m}</div></div>`+
+    `<div class="desc">${s.d[lang]}</div>`+
+    `<button type="button" class="replay" id="replay">${ui.replay}</button>`+
+    `<div class="tipnote">${ui.tip}</div>`;
+  $('replay').onclick=()=>{stopSpeak();playing=false;render();const cur=STEPS[role][idx];speakOnce(cur.t[lang]+'. '+cur.d[lang])};
   $('dots').innerHTML=list.map((_,i)=>`<button type="button" class="dot ${i===idx?'on':''}" data-i="${i}">${i+1}</button>`).join('');
 }
 $('role').onchange=()=>{role=$('role').value;idx=0;stopSpeak();playing=false;render()};
 $('lang').onchange=()=>{lang=$('lang').value;stopSpeak();playing=false;render()};
-$('prev').onclick=()=>{stopSpeak();if(idx>0)idx--;render();if(playing)speakStep()};
-$('next').onclick=()=>{stopSpeak();if(idx<STEPS[role].length-1)idx++;render();if(playing)speakStep()};
-$('play').onclick=()=>{playing=!playing;render();if(playing)speakStep();else stopSpeak()};
-$('dots').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;stopSpeak();idx=Number(b.dataset.i);render();if(playing)speakStep()};
+$('prev').onclick=()=>{stopSpeak();if(idx>0)idx--;render();if(playing)playStep()};
+$('next').onclick=()=>{stopSpeak();if(idx<STEPS[role].length-1)idx++;render();if(playing)playStep()};
+$('play').onclick=()=>{playing=!playing;render();if(playing)playStep();else stopSpeak()};
+$('dots').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;stopSpeak();idx=Number(b.dataset.i);render();if(playing)playStep()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing){playing=false;stopSpeak();render()}});
 render();
 </script>
